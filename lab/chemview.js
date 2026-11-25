@@ -483,7 +483,7 @@ export function createChem(host, api) {
   r2.appendChild(runSw.root);
   const flowSw = sw({ label: 'FLOW', value: false, title: 'Current tracers (kick + RUN)', onChange: (v) => { setFlow(v); } });
   r2.appendChild(flowSw.root);
-  const srcSeg = seg({ label: 'FLOW SOURCE', value: 'computed', options: [{ id: 'computed', label: 'AS COMPUTED', title: 'v = j/ρ, the run’s own current' }, { id: 'balanced', label: 'BALANCED', title: 'v + ∇φ: continuity closed on a 32³ grid' }], onChange: (v) => { flowSrc = v; if (flow) { flow.setSource(v); paintFlow(); } api.repaint(); } });
+  const srcSeg = seg({ label: 'FLOW SOURCE', value: 'computed', options: [{ id: 'computed', label: 'AS COMPUTED', title: 'v = j/ρ, the run’s own current' }, { id: 'balanced', label: 'BALANCED', title: 'v + ∇φ: grid divergence projected on 32³' }], onChange: (v) => { flowSrc = v; if (flow) { flow.setSource(v); paintFlow(); } api.repaint(); } });
   r2.appendChild(srcSeg.root);
   const fr = el('div', 'row tight', host), roRep = readout({ label: 'REPAIR', cls: 'wide', value: '—' }), roGate = readout({ label: 'GATED', value: '—' }); fr.append(roRep.root, roGate.root); fr.hidden = true;
   /* iteration 005 P2 · THE CONTINUITY RECORD, CALCULUS's tile shape (readout + canvas) seated with FLOW — CALCULUS itself is hidden in MOLECULES mode (iteration 002) */
@@ -1039,10 +1039,12 @@ export function createChem(host, api) {
     const n = sol.nAO;
     if (!flow || flow.n !== n || flowHash !== sol.hash) { flow = flowMod.createFlow(sol.shells, api.balance); flow.setSource(flowSrc); flowRe = new Float64Array(n * n); flowIm = new Float64Array(n * n); flowDot = new Float64Array(n * n); flowT = null; dotOK = false; flowHash = sol.hash; flowEpoch++; }
     const re = (rt && rt.D_re) || sol.D, im = rt && rt.D_im, t = rt ? rt.t : 0, dt = flowT === null ? 0 : t - flowT, F = rt && rt.F;
-    for (let i = 0; i < n * n; i++) { if (dt > 0) flowDot[i] = (re[i] - flowRe[i]) / dt; flowRe[i] = re[i]; flowIm[i] = im ? -im[i] : 0; }
+    let d2 = 0;
+    for (let i = 0; i < n * n; i++) { if (dt > 0) flowDot[i] = (re[i] - flowRe[i]) / dt; flowRe[i] = re[i]; flowIm[i] = im ? -im[i] : 0; d2 += re[i] * re[i]; }
     if (dt) dotOK = dt > 0; if (dt || flowT === null) flowT = t; flow.set(flowRe, flowIm);
     if (F) { flow.setFactors(F.w, F.re, F.im); if (!flowF.length || flowF[flowF.length - 1].t !== t) { flowF.push({ ...F, t }); if (flowF.length > 2) flowF.shift(); } } else flowF = [];
-    flow.setFloor(0, F ? 'f64 factors' : 'f32 D');   // P2: max(1e-7, 10 × the measured error of the ρ the tracers read) — both roads' errors are relative (P2-BUILD.md), so neither raises it
+    const f32 = !F && re instanceof Float32Array;
+    flow.setFloor((f32 ? 2 ** -25 : 2 ** -53) * Math.sqrt(d2), F ? 'f64 factors' : f32 ? 'f32 D' : 'f64 D');   // max(1e-7, 10 × rounding scale of the D or factors read)
     flow.time = t;                              // the run keeps its OWN clock: the tracers ride rt.t, not the transport's
     flow.pump(Number.isFinite(sol.half) ? sol.half : 10.3, () => (dotOK ? flowDot : null), paintFlow, planeOf);
     paintContinuity();

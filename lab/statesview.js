@@ -112,7 +112,7 @@ export function createStates(host, api) {
   vr.appendChild(viewSeg.root); vr.appendChild(refSeg.root);
   const flowSw = sw({ label: 'FLOW', value: false, title: 'Current tracers v = j/ρ (direction exact)', onChange: (v) => setFlow(v) });
   vr.appendChild(flowSw.root);
-  const srcSeg = seg({ label: 'FLOW SOURCE', value: 'computed', options: [{ id: 'computed', label: 'AS COMPUTED', title: 'v = j/ρ, the basis’s own current' }, { id: 'balanced', label: 'BALANCED', title: 'v + ∇φ: continuity closed on a 32³ grid' }], onChange: (v) => setFlowSource(v) });
+  const srcSeg = seg({ label: 'FLOW SOURCE', value: 'computed', options: [{ id: 'computed', label: 'AS COMPUTED', title: 'v = j/ρ, the basis’s own current' }, { id: 'balanced', label: 'BALANCED', title: 'v + ∇φ: grid divergence projected on 32³' }], onChange: (v) => setFlowSource(v) });
   vr.appendChild(srcSeg.root);
   const fr = el('div', 'row tight', host), roRep = readout({ label: 'REPAIR', cls: 'wide', value: '—' }), roGate = readout({ label: 'GATED', value: '—' }); fr.append(roRep.root, roGate.root); fr.hidden = true;
   const paintFlow = () => { if (!flow) return; const w = flow.said(); roRep.set(w[0]); roRep.setSub(w[1]); roGate.set(w[2]); roGate.setSub(w[3]); srcSeg.root.title = FLOW_ORACLE[C() && C().preset()] || ''; };

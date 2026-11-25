@@ -140,3 +140,18 @@ for (const [N, bound] of [[32, 0.045], [48, 0.02]]) {
   assert(E < bound && B.residual < 1e-4, `breathing Gaussian at ${N}³: ρ-weighted ∇φ error ${E}, residual ${B.residual}`);
   console.log(`PASS BALANCED on the breathing Gaussian at ${N}³: ρ-weighted ∇φ error ${(100 * E).toFixed(2)} % (face fluxes; Round 2 measured 1.75 % at 48³), PCG ${B.iterations} iterations to ${B.residual.toExponential(1)}.`);
 }
+
+/* ── §7 · C_K vs C_H ledger & f32 D floor: unremoved cρ surfaced when nonzero; f32 rounding raises the floor ──────── */
+{
+  const N = 12, N3 = N ** 3, rho = new Float64Array(N3).fill(1e-3), src = new Float64Array(N3).fill(2e-4);
+  const B = balance({ N, half: 3, rho, src });
+  assert(Math.abs(B.cShare - 1) < 1e-12 && B.residual === 0, `pure cρ monopole: cShare = ${B.cShare}, residual = ${B.residual}`);
+  const fw = createFlow(g.shells, () => Promise.resolve({ N: 12, half: 3, gx: B.gx, gy: B.gy, gz: B.gz, kinetic: 0.5, residual: 1e-5, cShare: 0.25 }));
+  fw.set(g.D, new Float64Array(n * n)); fw.setSource('balanced');
+  await new Promise((r) => fw.pump(3, () => g.D, r));
+  const [val, sub, , gateSub] = fw.said();
+  assert(val === '50.0%' && sub.includes('grid divergence projected') && sub.includes('unremoved cρ 25.0%') && !sub.includes('continuity closed'), sub);
+  const dF = Math.hypot(...g.D); fw.setFloor(2 ** -25 * dF, 'f32 D');
+  assert(fw.floor > 1e-6 && fw.said()[3].includes('f32 D'), `f32 D floor ${fw.floor}, gateSub: ${gateSub}`);
+  console.log(`PASS FLOW ledger & floor: pure-monopole cShare = ${B.cShare.toFixed(3)}, said() reports "${sub}", and benzene f32 D raises floor to ${fw.floor.toExponential(2)}.`);
+}

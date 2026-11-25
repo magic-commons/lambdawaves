@@ -1,4 +1,4 @@
-// 0.7.0 V1 THE MODES: a normal-mode record validates and decodes; water's curvature is PySCF's to 0.1 cm⁻¹ (6 solves); the worker's LINEAR + one
+// 0.7.0 V1 THE MODES: a normal-mode record validates and decodes; water's curvature is PySCF's to 0.1 cm⁻¹ (6 solves); the worker's LINEAR + five
 // McWeeny frames reproduce the record's own check block against a live re-solve at Q₀ and 4Q₀ (ρ on NACRE R2's 40³ grid, and Tr(DS) − N); a
 // miss is RECORDED (pass: false), never tuned away; benzene is read from its record (no solve).  The byte-exact half: tools/vibrate-library.mjs --check.
 import assert from 'node:assert/strict';
@@ -45,11 +45,11 @@ for (let k = 0; k < V.K; k++) for (const j of [0, 2]) {            // amplitudes
   assert.equal(+Math.sqrt(e2 / x2).toPrecision(3), water.check.relL2[k][j], `${V.name[k]} relL2 at ${a} Q₀`);
   assert.equal(+Math.abs(tr - 10).toPrecision(3), water.check.trace[k][j], `${V.name[k]} trace at ${a} Q₀`);
 }
-/* 4 · every record's verdicts are its numbers against its gates (water misses 2.5·10⁻⁴ at Q₀, as NACRE R2 measured: the floor is McWeeny's) */
+/* 4 · every record's verdicts are its numbers against its gates (water misses 2.5·10⁻⁴ at Q₀, as NACRE R2 measured: the O(Q²) SCF relaxation floor) */
 for (const r of CAT.vibrations) {
   const c = load(r.id).check, g = c.gates, w = (j) => Math.max(...c.relL2.map((x) => x[j]));
   assert.deepEqual(c.pass, { curvature: load(r.id).oracle.maxDeltaCm <= g.curvatureCm, relL2Q0: w(0) <= g.relL2Q0, relL2At4: w(2) <= g.relL2At4, trace: Math.max(...c.trace.map((x) => Math.max(x[0], x[1]))) <= g.traceTo2 }, r.id);
-  assert.ok(c.pass.curvature, r.id + ': the curvature gate is the one that must hold');
+  assert.ok(c.pass.curvature && c.pass.trace && Math.max(...c.trace.flat()) <= 1e-4, r.id + ': curvature and 5-step McWeeny trace (through 4Q₀, f32 D) must hold');
 }
 const bz = load('C6H6').check;
 assert.ok(bz.pass.relL2Q0 && bz.pass.trace && Math.max(...bz.relL2.map((x) => x[0])) <= 7e-4);

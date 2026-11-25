@@ -5595,64 +5595,64 @@
   {
    "id": "H2O",
    "basis": "sto-3g",
-   "hash": "6625ecd5d245b8833269f83338b4e815d837dfe8bd9e73a1e79a94dcbd1dac12",
-   "bytes": 2878,
+   "hash": "515c0709af4e9a0c1ec59d4be88c6fa276d2f905bcc5018873e0ee4bf7291ad7",
+   "bytes": 2872,
    "modes": 3
   },
   {
    "id": "C6H6",
    "basis": "sto-3g",
-   "hash": "fbd9c8e9901b775a4681e1ad4a7f6ea487386ff18d5fb16950429851d9c98f1a",
-   "bytes": 227210,
+   "hash": "f6a8ae31a1c400f8604f94422dd555a7187a009d92e56736e2c6e48a4e655e86",
+   "bytes": 227148,
    "modes": 30
   },
   {
    "id": "N2",
    "basis": "sto-3g",
-   "hash": "69a066c896ce6a366ef93eb1c804cfa0b7ec3a293969bccdc5164a89f7c5ec99",
-   "bytes": 1893,
+   "hash": "5c6e788dbaa9c944afd5fbbee386a1d024ba4312e6ff6db05edadf080c8a7c85",
+   "bytes": 1894,
    "modes": 1
   },
   {
    "id": "CO2",
    "basis": "sto-3g",
-   "hash": "5e0d9447701998bfac2f78fc081b9942ebb8488cce40d3a1b1fe08c7df3a2bf7",
-   "bytes": 7150,
+   "hash": "c3f0fcb7e6b7ff8dab18e05057bcfddf71817902a629b980757c78a7158222c5",
+   "bytes": 7148,
    "modes": 4
   },
   {
    "id": "NH3",
    "basis": "sto-3g",
-   "hash": "f26e0575a62605c1a31854a3707ebc567b67bab3886e160c1d2f618fe6408d88",
-   "bytes": 5314,
+   "hash": "d504c9d297763d351e223c2898e1b9377c343566f95547af6cf8fe2ed435f200",
+   "bytes": 5310,
    "modes": 6
   },
   {
    "id": "CH4",
    "basis": "sto-3g",
-   "hash": "e02beb2c8e8427d0e061127d3a3b199232c0db5dcd563aa7f8960b2333322af7",
-   "bytes": 8585,
+   "hash": "489548003895b91267bc4391b620047c916c266e13826c1d440d338351e4d4e9",
+   "bytes": 8567,
    "modes": 9
   },
   {
    "id": "HF",
    "basis": "sto-3g",
-   "hash": "44bafaaffe610e9f0d04f89191a98b645b40ba0734543cc3f7bc6c28a65ac5a2",
-   "bytes": 1540,
+   "hash": "13e7d09f981fdf24f745ecc0016303e1c89a549277954ef1119e4d061ad58278",
+   "bytes": 1538,
    "modes": 1
   },
   {
    "id": "H2CO",
    "basis": "sto-3g",
-   "hash": "19220a470ae79b1c96a33b1489ac84f9fb7aac6f45b86ec6c71b19ddc72b2671",
-   "bytes": 7846,
+   "hash": "0cab5cac7fad10f0844ba9cf059b52f381a43fbf7e7a12fc1c8cf1ace4be9a01",
+   "bytes": 7840,
    "modes": 6
   },
   {
    "id": "C2H4",
    "basis": "sto-3g",
-   "hash": "a2c8678e85a89f3a79a42a0af93c5f3664a1b21898221b8c070d4e3febcb2e7e",
-   "bytes": 18761,
+   "hash": "4a538f66de92b2d0ae9e644c38a915e17bfa76cbd2bf11d3eb6f601b30f36783",
+   "bytes": 18741,
    "modes": 12
   }
  ]

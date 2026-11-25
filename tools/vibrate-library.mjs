@@ -9,7 +9,7 @@
  *              THE CURVATURE ωₖ² = (E₊ + E₋ − 2E₀)/(μₖh²) against PySCF's ωₖ (gate ≤ 0.1 cm⁻¹); Q₀ₖ = √(1/(μₖωₖ)) (a.u.); the irrep by
  *              projecting the mass-weighted mode on lab/names.js' table for the molecule's declared group (a linear molecule: Σ/Π by the axis
  *              and g/u by inversion), and Herzberg's number νₙ (the table's irrep order, descending ν̃ inside an irrep, a degenerate set once).
- *   THE CHECK  at Q₀, 2Q₀, 4Q₀: chem.vib.frames' LINEAR + ONE McWEENY D against a live re-solve there — relL2 = ‖D − D_solve‖/‖D_solve‖ (gates
+ *   THE CHECK  at Q₀, 2Q₀, 4Q₀: chem.vib.frames' LINEAR + FIVE McWEENY D against a live re-solve there — relL2 = ‖D − D_solve‖/‖D_solve‖ (gates
  *              ≤ 2.5·10⁻⁴ water / 7·10⁻⁴ benzene at Q₀, ≤ 1.1·10⁻³ at 4Q₀) and |Tr(DS) − N| (≤ 10⁻² at ≤ 2Q₀) — WRITTEN into the record's
  *              `check` block with the plain LINEAR relL2 beside it; a miss is recorded, never tuned away.
  * The record: lab/library/<sha-256>.json { schema: 1, kind: 'vibrate', id, input, ground { hash, energy, nAO }, vibrate { K, h, omega (cm⁻¹),
@@ -133,7 +133,7 @@ function build(id) {
     ground: { hash: s0.hash, energy: E0, nAO: n },
     vibrate: { K, h: H, omega: modes.map((m) => +m.nu.toFixed(4)), name: modes.map((m) => m.name), irrep: modes.map((m) => pretty(m.irrep)),
       L: { $f64: b64(Lall) }, mu: modes.map((m) => m.mu), q0: modes.map((m) => m.q0), D1: { $f32: b64(D1) }, dipole1: { $f64: b64(dip1) } },
-    check: { amplitudes: AMPS, method: 'chem.vib.frames (LINEAR + one McWeeny step on the exact S(Q)) against moleculeRHF re-solved at R₀ + Q·Lₖ; relL2 and linear: of ρ on the 40³ grid (box + 4 bohr); relD: the matrix',
+    check: { amplitudes: AMPS, method: 'chem.vib.frames (LINEAR + five McWeeny steps on the exact S(Q)) against moleculeRHF re-solved at R₀ + Q·Lₖ; relL2 and linear: of ρ on the 40³ grid (box + 4 bohr); relD: the matrix',
       relL2, trace, linear, relD, gates: { curvatureCm: GATE.curvature, relL2Q0: g0, relL2At4: GATE.relL2At4, traceTo2: GATE.trace }, pass },
     oracle: { pyscf: PROV.pyscf, what: 'PySCF analytic RHF Hessian, thermo.harmonic_analysis, at these atoms (unoptimised)', omega: modes.map((m) => +m.pyscf.toFixed(4)),
       maxDeltaCm: sig(dNu), gradientMax: sig(o.gradientMax) } };
