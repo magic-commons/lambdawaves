@@ -91,7 +91,7 @@ export function createChem(host, api) {
   /* V2 · A VOLUME'S MOLECULE is not a preset: `volRef` holds the one on screen and `preset` is its key ('vol-1:aspirin'); `catPreset` the catalogue
      molecule a project falls back to; `volKeep` the last opened (an undo re-opens it unread); `volWant` a project's, opened on the next solve;
      `holds` the catalogue ids an INSTALLED volume carries */
-  let volRef = null, volKeep = null, volWant = null, volSeq = 0, catPreset = preset, holds = new Map();
+  let volRef = null, volKeep = null, volWant = null, volSeq = 0, impRef = null, catPreset = preset, holds = new Map();
   /* 034 F2b · THE HAND DECIDES THE PIVOT: a molecule a HAND picked (the MOLECULE picker, the Picker, the chooser, a link, a volume) turns
      the camera about its nuclei's centroid (field.js setPivot), and so do its later landings (a basis, a method, a stretch); a landing no
      hand asked for (a restore, a project, an undo, a gate's solve; a verb picks by the hand) puts the pivot home, and MOLECULES OFF puts it home (hydrogen sits at
@@ -103,9 +103,9 @@ export function createChem(host, api) {
   const loading = (v, what) => { loadingNow = v ? String(what || loadingNow || 'the load') : ''; if (api.loading) api.loading(!!v); };
   const volName = (v) => `${String(v.name).toUpperCase()} · VOL. ${v.numeral}`;
   const rungRec = () => volRef.lwm.header.rungs[basis].record;
-  function chemCharge(id) { return volRef && id === volRef.key ? volRef.charge : moleculeCharge(id); }   // the card's own: shadows the module's export with a volume molecule's
-  /** the molecule on screen as a row the stage words, the caption and EDIT › COPY read: the catalogue's, or a volume molecule's { id, name, formula, charge, volume } */
-  const row = () => (volRef ? { id: volRef.key, name: volRef.name, formula: volRef.meta.formulaM || volRef.meta.formula, charge: volRef.charge, volume: 'VOL. ' + volRef.numeral, sub: volRef.sub } : PRESET_BY_ID.get(preset) || null);
+  function chemCharge(id) { return impRef && id === impRef.key ? impRef.charge : volRef && id === volRef.key ? volRef.charge : moleculeCharge(id); }   // the card's own: shadows the module's export with a volume or imported molecule's
+  /** the molecule on screen as a row the stage words, the caption and EDIT › COPY read: the catalogue's, a volume molecule's, or an imported wavefunction's */
+  const row = () => (impRef ? { id: impRef.key, name: impRef.name, formula: impRef.formula, charge: impRef.charge, sub: impRef.sub } : volRef ? { id: volRef.key, name: volRef.name, formula: volRef.meta.formulaM || volRef.meta.formula, charge: volRef.charge, volume: 'VOL. ' + volRef.numeral, sub: volRef.sub } : PRESET_BY_ID.get(preset) || null);
 
   /** the dial's own label: knob() paints on construction and calls fmt() at once, so this is HOISTED */
   const sayOrbital = () => { if (api.say && sol) api.say('orbital', 'ORBITAL · ' + orbFmt(orbital), { hold: true }); };   // iteration 007: the dial under the hand, on the stage while INFORMATIONAL › ORBITAL DIAL is on
@@ -144,7 +144,12 @@ export function createChem(host, api) {
   const vKey = (id) => { const i = typeof id === 'string' ? id.indexOf(':') : -1; return i > 0 ? { volume: id.slice(0, i), id: id.slice(i + 1) } : null; };   // a catalogue id never holds ':'
   const secItems = () => [...['ATOMS', ...SECTIONS].map((id) => ({ id, label: id })), ...vPages.map((p) => ({ id: p.id, label: p.label }))];
   const secStep = stepper({ aria: 'Library section', items: secItems(), value: page, cls: 'mol-step', onChange: (id) => { page = id; fillSel(); if (id === 'ATOMS') setShelf(true); } });
-  rH.appendChild(secStep.root);
+  const impIn = el('input', ''); impIn.type = 'file'; impIn.accept = '.fchk,.fch,.mwfn'; impIn.hidden = true;
+  const impB = trig({ label: 'FILE', title: 'Open a .fchk or .mwfn wavefunction (or drop here)', onFire: () => impIn.click() });
+  impIn.addEventListener('change', () => { const f = impIn.files && impIn.files[0]; impIn.value = ''; if (f) f.text().then((t) => openWavefunction(t, f.name)); });
+  host.addEventListener('dragover', (e) => { if (e.dataTransfer && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+  host.addEventListener('drop', (e) => { const f = e.dataTransfer && [...(e.dataTransfer.files || [])].find((x) => /\.(fchk?|mwfn)$/i.test(x.name)); if (f) { e.preventDefault(); f.text().then((t) => openWavefunction(t, f.name)); } });
+  rH.append(secStep.root, impB.root, impIn);
   const onSw = sw({ label: 'ON', value: false, title: 'Give the field to this molecule', onChange: (v) => { setOn(v); if (v && api.hand) api.hand(preset); } });   // 0.5.1 D2: ON with a molecule chosen is a hand pick
   rTop.appendChild(onSw.root);
   /* 022 H2 · A LABEL IS NEVER WIDER THAN ITS CONTROL: MOLECULES ON is the molecule's glyph + ON (lab/icons.js `molecule`); its name is its aria-label */
@@ -267,6 +272,7 @@ export function createChem(host, api) {
       for (const p of list) rows.push({ id: p.id, label: optionLabel(p, !p.recordOnly || !!have.get(p.records['sto-3g'].hash)), coming: !!p.disabled,
         title: p.name + (p.disabled ? ' — ' + p.reason : '') + ' · ' + p.nAO + ' atomic orbitals' + (p.recordOnly || p.disabled ? '' : ' · computed in about ' + showMs(p.predictedMs)) + ' · ' + p.source, pic: './img/menu/' + p.id + '.webp' });   // 039 F2: the AO count the face left, in words
     }
+    if (impRef) { head('IMPORTED'); rows.push({ id: impRef.key, label: `${impRef.name} · ${impRef.formula}`, title: impRef.sub }); }
     if (volRef && !(VP && vMolPage.get(volRef.key) === page)) { head('VOL. ' + volRef.numeral); rows.push({ id: volRef.key, label: volName(volRef), title: volRef.name + ' · ' + volRef.geometry }); }   // V2: the volume molecule on screen, until a catalogue pick
     mRows = rows; mList.setItems(rows); mSel.value = preset;   // turned away from the molecule on screen: nothing chosen here yet
     mStep.setItems(rows.filter((o) => !o.coming).map((o) => ({ id: o.id, label: o.label })), mSel.value || null); secStep.set(page);
@@ -368,10 +374,11 @@ export function createChem(host, api) {
   bSeg.root.addEventListener('pointerenter', () => { readHolds(); }); bSeg.root.addEventListener('focusin', () => { readHolds(); });   // the volumes are read when the hand comes near, never at boot
   const liveOk = (P) => (P.recordOnly ? { ok: false, nAO: P.nAO, why: `${P.name} is past the live cap and opens only from its STO-3G record; another basis would be a live solve, which is not offered` } : basis631(P.id));
   function paintBasis() {
-    const P = volRef ? null : PRESET_BY_ID.get(preset), big = P && liveOk(P), h = P && holds.get(P.id);
+    const P = (volRef || impRef) ? null : PRESET_BY_ID.get(preset), big = P && liveOk(P), h = P && holds.get(P.id);
     for (const b of Object.keys(BASIS_LABEL)) {
       const btn = bSeg.button(b); let why = '';
-      if (volRef) why = volRef.rungs.includes(b) ? '' : volRef.why[b] || 'not in this file';
+      if (impRef) why = 'imported file carries its own basis';
+      else if (volRef) why = volRef.rungs.includes(b) ? '' : volRef.why[b] || 'not in this file';
       else if (b === 'sto-3g' || (b === '6-31+g-star' && big.ok)) why = '';
       else if (h && h.rungs.includes(b)) why = '';
       else why = b === '6-31+g-star' ? big.why : 'in a volume';
@@ -541,7 +548,7 @@ export function createChem(host, api) {
   let h2R = null, h2T = null; const R0 = moleculeAtoms('H2')[1].z, h2Box = el('div', 'mol-h2', more), h2Cv = el('canvas', 'mol-c mol-curve', h2Box), h2Row = el('div', 'row tight', h2Box);
   const h2Key = () => (preset === 'H2' && basis === 'sto-3g' && h2R ? '|' + h2R : '') + (method !== 'rhf' ? '|' + method : ''), eh = (x) => x.toFixed(2).replace('-', '−');   // and the METHOD (methods() keeps UHF to H₂)
   let atId = null, atR = null, atMemo = null;   // one array a molecule and stretch: the frame's readers (field.setAtoms, the skeleton, the widget) meet the same object
-  function chemAtoms(id) { if (volRef && id === volRef.key) return volRef.atoms; const R = id === 'H2' && basis === 'sto-3g' ? h2R : null;   // the STRETCH's pose (and V2's volume molecule)
+  function chemAtoms(id) { if (impRef && id === impRef.key) return impRef.atoms; if (volRef && id === volRef.key) return volRef.atoms; const R = id === 'H2' && basis === 'sto-3g' ? h2R : null;   // the STRETCH's pose (and V2's volume / imported molecule)
     if (id !== atId || R !== atR) { atId = id; atR = R; atMemo = moleculeAtoms(id, R); } return atMemo; }
   const h2K = knob({ label: 'STRETCH', min: 0.8, max: 6, value: R0, title: 'R(H–H) in bohr, re-solved (0.741 Å first)', fmt: (v) => v.toFixed(2) + ' bohr',
     onInput: (v) => { h2Read(v); }, onChange: (v) => { h2R = Math.abs(v - R0) < 5e-3 ? null : v; solve(preset); } });
@@ -569,8 +576,9 @@ export function createChem(host, api) {
 
   /* ── solve ────────────────────────────────────────────────────────────────────────────────────── */
   function solve(id = preset, { force = false, press = false } = {}) {
-    if (id !== preset) {   // another molecule: a volume file still being read is left behind (openVolume's seq law); V2: a catalogue pick puts the volume molecule away (its option goes)
-      volSeq++; volWant = null; if (volRef) { volRef = null; fillSel(); } preset = id; mSeg.set(id); }
+    if (id !== preset) {   // another molecule: a volume file still being read is left behind (openVolume's seq law); V2: a catalogue pick puts the volume or imported molecule away (its option goes)
+      volSeq++; volWant = null; if (volRef || impRef) { volRef = impRef = null; fillSel(); } preset = id; mSeg.set(id); }
+    if (impRef) { refresh(); return Promise.resolve(sol); }
     if (volRef) return volSolve({ force, press });
     if (volWant) { const w = volWant; volWant = null; return openVolume(w.volume, w.id, w.basis, { hand: false, network: false, on: false, sha: w.sha256 }); }   // a project's volume molecule, on its first solve
     catPreset = preset;
@@ -665,6 +673,30 @@ export function createChem(host, api) {
     pending = { key, p: task };
     return task;
   }
+  /** Lamb of Waves 1.1 · IMPORTED WAVEFUNCTION (.fchk / .mwfn): certified by CᵀSC = I and Tr(DS) = N_e in the worker, zero solverCalls */
+  async function openWavefunction(text, name = 'imported.fchk', { hand = true, on: turnOn = true } = {}) {
+    if (hand) { pivotHand = true; if (api.wake) api.wake(); }
+    setRun(false); rt = null; spec = null; fit = null; fitErr = null; selected = null; if (vibOn) setVib(false);
+    const seq = ++solveSeq, m = { op: 'chem.import', text, name };
+    status(`importing ${name}… checking CᵀSC = I and Tr(DS) = N_e`, 'warn'); loading(true, name);
+    try {
+      const [r] = await Promise.all([call(m, () => import('./mathworker.js').then((W) => { try { return W.chemImport(m); } catch (e) { return { refused: String(e && e.message || e) }; } })), loadMS()]);
+      if (seq !== solveSeq) return null;
+      if (!r || r.refused || r.error || !Number.isFinite(r.energy)) { loading(false); status('Import refused: ' + ((r && (r.refused || r.error)) || 'no answer'), 'warn'); return null; }
+      const imp = r.imported, key = 'import:' + r.hash;
+      volRef = null; volWant = null;
+      impRef = { key, name: imp.name, formula: imp.formula, charge: r.charge, atoms: r.atoms, format: imp.format, basisName: imp.basisName,
+        sub: `${imp.format} · ${imp.methodName}/${imp.basisName} · max|CᵀSC−I| ${imp.orthonormality.toExponential(1)}` };
+      preset = key; basis = r.basis || 'imported'; methodsVol(); paintBasis(); fillSel(); mSeg.set(key);
+      const fill = () => { r.key = key; r.seq = seq; r.note = `${imp.format} imported (${imp.nMO} MOs, max|CᵀSC−I| = ${imp.orthonormality.toExponential(1)})`;
+        r.identity = MS ? MS.identityOf({ atoms: r.atoms, basisHash: r.hash, charge: r.charge, multiplicity: r.multiplicity || 1, model: r.model || imp.methodName }) : null; land(r); };
+      if (api.derived) api.derived(fill); else fill();
+      if (turnOn && !on) setOn(true);
+      if (hand && api.hand) api.hand(preset);
+      return r;
+    } catch (e) { if (seq === solveSeq) status('Could not import: ' + String(e && e.message || e), 'warn'); return null; }
+    finally { if (seq === solveSeq) loading(false); }
+  }
   /** a solve or an open that did not land: the solution goes, said, and every reader told (the readouts, the status, the register) */
   function failed(why) { sol = null; status(why, 'warn'); refresh(); tell(); notify(); return null; }
   /* ── V2 · A VOLUME'S MOLECULE: the .lwm (lab/volumes.js, sha-256 checked) parsed once, each rung opened by THE RECORD ROAD's chem.open with its
@@ -743,7 +775,7 @@ export function createChem(host, api) {
     const what = loadingNow;
     solveSeq++; volSeq++; pending = null; loading(false);
     if (api.stopWorker) api.stopWorker();
-    if (sol) { const [p, b] = sol.key.split('|'); if (volKeep && p === volKeep.key) volRef = volKeep; else if (volRef && volRef.key !== p) volRef = null;
+    if (sol) { const [p, b] = sol.key.split('|'); if (volKeep && p === volKeep.key) volRef = volKeep; else if (volRef && volRef.key !== p) volRef = null; if (impRef && impRef.key !== p) impRef = null;
       preset = p; if (b && b !== basis) { basis = b; bSeg.set(b); } fillSel(); mSeg.set(preset); paintBasis(); }
     else mSel.selectedIndex = -1;
     status('STOPPED · ' + what, 'warn'); tell();
@@ -780,7 +812,8 @@ export function createChem(host, api) {
   /* Δ LDA−RHF: the pair [LDA, RHF] of this molecule when both are kept; asked for in VIEW (a project, a verb) with one missing, the other is solved quietly */
   const pair = () => { const s = sol && stem(sol.key), L = s && kept.get(s + '|lda'), R = s && kept.get(s); return L && R && L.D && R.D ? [L, R] : null; };
   let asked = null;
-  function partner() { const s = sol, k = stem(s.key) + (method === 'lda' ? '' : '|lda'); if (view !== 'dlda' || pair() || volRef || ldaWhy(PRESET_BY_ID.get(preset)) || s.model === 'UHF') return false; if (asked === s) return true; asked = s;
+  let ask = null;
+  function partner() { const s = sol, k = stem(s.key) + (method === 'lda' ? '' : '|lda'); if (view !== 'dlda' || pair() || volRef || impRef || ldaWhy(PRESET_BY_ID.get(preset)) || s.model === 'UHF') return false; if (asked === s) return true; asked = s; void ask;
     return !!call({ op: 'chem.ground', atoms: chemAtoms(preset), basis, charge: chemCharge(preset), ...(method === 'lda' ? {} : { model: 'lda' }) }).then((r) => { if (r && r.D && sol === s) { r.key = k; kept.set(k, r); views(); pushMatrix(); refresh(); tell(); } }); }
   /* THE ORBITAL DIAL'S RANGE IS THE BASIS'S, so the dial is rebuilt with the molecule rather than clamped after
      the fact.  The handle is a `let` and is REASSIGNED: kit.js's knob() publishes `get shown()`, so copying the new
@@ -802,9 +835,10 @@ export function createChem(host, api) {
   /* 0.7.1 · AN OPEN SHELL STANDS THE CLOSED-SHELL ROADS DOWN: KICK, RUN, FLOW, PULSE, TDA and VIBRATE take the kit's disabled look and say why (the worker refuses them too); 0.7.3: so does RKS LDA, each with its sentence */
   const OPEN = 'open shell (UHF): the real-time run, TDA, the drive and the register are closed-shell roads in this cut', openNote = el('div', 'note', more); openNote.hidden = true; more.insertBefore(openNote, r2);
   let stood = '';                                                         // a closed shell never touches a control's help
+  const IMP = 'IMPORTED WAVEFUNCTION · no two-electron integrals in file: KICK, RUN, TDA, the drive and VIBRATE stand down', IMP_HINT = 'stands down: imported file has no 2e integrals';
   const frontier = () => !!(sol && sol.cols && !sol.D);   // 034 F2c
-  function standDown() { const o = sol.volume ? VOL : frontier() ? FRONT : !sol.model ? '' : uhf() ? OPEN : 'RKS LDA: the real-time run, TDA, the drive, the register and VIBRATE stand down — their operators are RHF\'s'; if (o === stood) return; stood = o; openNote.hidden = !o; openNote.textContent = o; if (o) { setRun(false); if (flowOn) setFlow(false); if (vibOn) setVib(false); }
-    for (const b of [kickT.root, runSw.root, flowSw.root, tdaSw.root, vibSw.root, ...pSeg.root.querySelectorAll('button')]) { b.dataset.help0 ??= b.dataset.help || b.title || ''; b.disabled = !!o; b.title = b.dataset.help = !o ? b.dataset.help0 : sol.volume ? VOL : frontier() ? FRONT_HINT : uhf() ? OPEN : b === tdaSw.root ? LDA_TDA : b === vibSw.root ? LDA_VIB : LDA_RT; } }
+  function standDown() { const o = sol.imported ? IMP : sol.volume ? VOL : frontier() ? FRONT : !sol.model ? '' : uhf() ? OPEN : 'RKS LDA: the real-time run, TDA, the drive, the register and VIBRATE stand down — their operators are RHF\'s'; if (o === stood) return; stood = o; openNote.hidden = !o; openNote.textContent = o; if (o) { setRun(false); if (flowOn) setFlow(false); if (vibOn) setVib(false); }
+    for (const b of [kickT.root, runSw.root, flowSw.root, tdaSw.root, vibSw.root, ...pSeg.root.querySelectorAll('button')]) { b.dataset.help0 ??= b.dataset.help || b.title || ''; b.disabled = !!o; b.title = b.dataset.help = !o ? b.dataset.help0 : sol.imported ? IMP_HINT : sol.volume ? VOL : frontier() ? FRONT_HINT : uhf() ? OPEN : b === tdaSw.root ? LDA_TDA : b === vibSw.root ? LDA_VIB : LDA_RT; } }
   function rebuildOrbKnob() {
     views();
     const [lo, n] = span(), k = Math.min(Math.max(lo, orbital || lo), n);
@@ -840,7 +874,7 @@ export function createChem(host, api) {
 
   /* ── the real-time run ────────────────────────────────────────────────────────────────────────── */
   function kick() {
-    if (!sol || sol.model || sol.volume || frontier()) { if (sol) status(sol.volume ? VOL : frontier() ? FRONT : uhf() ? OPEN : LDA_RT, 'warn'); return Promise.resolve(null); }   // 0.7.1: never a closed-shell RT run of an open shell (0.7.3: nor of an LDA solve)
+    if (!sol || sol.model || sol.volume || sol.imported || frontier()) { if (sol) status(sol.imported ? IMP : sol.volume ? VOL : frontier() ? FRONT : uhf() ? OPEN : LDA_RT, 'warn'); return Promise.resolve(null); }   // 0.7.1: never a closed-shell RT run of an open shell (0.7.3: nor of an LDA solve)
     const seq = solveSeq;
     /* SYNTHESIS decision 2: the card's MMUT is UNRESTARTED, and 0 is how that is spelled on the wire.  It was
        never sent before, so the engine took its own default of 50 while this window said "unrestarted". */
@@ -1137,8 +1171,8 @@ export function createChem(host, api) {
       h2Note.dataset.k = sol.key; h2Note.innerHTML = `<b>Hidden correlation.</b> Two states share one density and one current: <m>a|σg²⟩ + b|σu²⟩</m> and <m>a|σg²⟩ − b|σu²⟩</m> differ by two orbitals, so every one-body observable is blind to the sign of <m>ab</m>; their energies differ by <m>4|ab|K</m> = ${d.toFixed(4)} Eh — ${m.fci.toFixed(6)} (the full CI) and ${(m.fci + d).toFixed(6)} Eh, with a ${a.toFixed(4)}, b ${b.toFixed(4)}, K ${K.toFixed(4)} at R ${R.toFixed(4)} bohr (lab/h2ci.js).`; h2Read();
     }
     roE.set(sol.energy.toFixed(9), 'ok');
-    const P = volRef ? { name: volName(volRef), source: volRef.geometry } : PRESET_BY_ID.get(preset) || {};
-    roE.setSub(`${P.name} · ${BASIS_LABEL[basis] || basis.toUpperCase()} · E_nuc ${Number(sol.Enuc).toFixed(6)}` + (sol.local ? ' · on the frame thread (no worker)' : ''));
+    const P = impRef ? { name: `${impRef.name} (${impRef.formula})`, source: impRef.sub } : volRef ? { name: volName(volRef), source: volRef.geometry } : PRESET_BY_ID.get(preset) || {};
+    roE.setSub(`${P.name} · ${(impRef && impRef.basisName) || BASIS_LABEL[basis] || basis.toUpperCase()} · E_nuc ${Number(sol.Enuc).toFixed(6)}` + (sol.local ? ' · on the frame thread (no worker)' : ''));
     roE.root.title = (P.source || '') + ' — a FIXED geometry, never optimised by this window';
     const eH = sol.eps[sol.nocc - 1], eL = sol.eps[sol.nocc];
     roEps.set(`${eH.toFixed(6)} · ${Number.isFinite(eL) ? eL.toFixed(6) : '—'}`, '');
@@ -1168,7 +1202,7 @@ export function createChem(host, api) {
   }
 
   /* 0.5.4 P4 · THE STATUS of what this card puts on stage (lab/status.js): built on a landing, a VIEW change, a FLOW toggle or a load and KEPT — never in a frame */
-  function tell() { const P = volRef ? { records: { [basis]: { oracle: rungRec().oracle, status: { energy: 'IMPORTED' }, geometry: volRef.meta.app ? null : 'computed' } } } : PRESET_BY_ID.get(preset), row = (!lda() && (P.records || {})[basis]) || null; said = sol ? statusOf({ record: row, sol, oracle: lda() ? (LDA_E[preset] ? { what: 'PySCF RKS lda,vwn', energy: LDA_E[preset] } : null) : row ? null : basis === 'sto-3g' ? P.oracle : (P.oracle && P.oracle[basis]) || null, view: flowOn ? 'flow' : delta && sol.D ? 'diff' : view, esp: espOn() ? esp : null, label: summed() && 'DENSITY · exact · ' + summed() }) : null; if (api.said) api.said(said); }
+  function tell() { const P = impRef ? { records: { [basis]: { status: { energy: 'IMPORTED' }, geometry: 'imported' } } } : volRef ? { records: { [basis]: { oracle: rungRec().oracle, status: { energy: 'IMPORTED' }, geometry: volRef.meta.app ? null : 'computed' } } } : PRESET_BY_ID.get(preset), row = (!lda() && (P.records || {})[basis]) || null; said = sol ? statusOf({ record: row, sol, oracle: lda() ? (LDA_E[preset] ? { what: 'PySCF RKS lda,vwn', energy: LDA_E[preset] } : null) : row ? null : basis === 'sto-3g' ? P.oracle : (P.oracle && P.oracle[basis]) || null, view: flowOn ? 'flow' : delta && sol.D ? 'diff' : view, esp: espOn() ? esp : null, label: summed() && 'DENSITY · exact · ' + summed() }) : null; if (api.said) api.said(said); }
   /* 0.6.1 F2 · THE SYMMETRY CERTIFICATE (names.js symmetryDefects) once per landing of a density — the still, the kick, RUN's D(t) and the
      register's D₀ + ΔD (`certify`) at ≤ 5 Hz, never in a frame; kept ε < 1e-9 · broken > 1e-6 · nearly between; the catalogue's group and frame */
   let symAt = 0; const symDue = () => { const t = performance.now(); return t - symAt >= 200 && !!(symAt = t); }, gsub = (g) => g.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]);
@@ -1379,7 +1413,7 @@ export function createChem(host, api) {
     if (api.viewed) api.viewed();   // iteration 008 U: the register follows the one switch — after the field holds the molecule, so its claim can land
     cursor(); return on;
   }
-  const presentation = () => ({ preset: volRef ? catPreset : preset, basis: volRef && !LIVE.has(basis) ? 'sto-3g' : basis, view, orbital, axis, kappa, speed, dt, integrator, tda, core, valence, on, ...(delta ? { delta } : {}), ...(vibOn ? { vibrate: { mode: vibK, amp: vibAmp } } : {}), ...(pulse !== 'none' ? { pulse } : {}), ...(preset === 'H2' && (h2R || method === 'uhf') ? { h2: { R: h2R || R0, method: method === 'uhf' ? 'uhf' : 'rhf' } } : {}), ...(method === 'lda' ? { method } : {}) });   // 0.7.3 K2: `method` only for LDA (UHF stays H₂'s h2.method)
+  const presentation = () => ({ preset: (volRef || impRef) ? catPreset : preset, basis: (volRef || impRef) && !LIVE.has(basis) ? 'sto-3g' : basis, view, orbital, axis, kappa, speed, dt, integrator, tda, core, valence, on, ...(delta ? { delta } : {}), ...(vibOn ? { vibrate: { mode: vibK, amp: vibAmp } } : {}), ...(pulse !== 'none' ? { pulse } : {}), ...(preset === 'H2' && (h2R || method === 'uhf') ? { h2: { R: h2R || R0, method: method === 'uhf' ? 'uhf' : 'rhf' } } : {}), ...(method === 'lda' ? { method } : {}) });   // 0.7.3 K2: `method` only for LDA (UHF stays H₂'s h2.method)
   /* ── THE SAVED STATE, and the one place this window departs from its commission ──────────────────────────────
    * save() returns THE PRESENTATION ONLY, not lab/molecule-state.js's record.  Two reasons, both in the tree:
    *   · rack.js:5048's law — "Solver caches, traces, collisions, particles and pulse runs do not [belong to the
@@ -1430,7 +1464,7 @@ export function createChem(host, api) {
     const W = o.volume, vw = W && typeof W.volume === 'string' && typeof W.id === 'string' && BASIS_LABEL[W.basis] ? { volume: W.volume, id: W.id, basis: W.basis, sha256: typeof W.sha256 === 'string' ? W.sha256 : null } : null;
     const same = !!(vw && volRef && vw.volume === volRef.volume && vw.id === volRef.id);
     volSeq++;   // a volume file still being read is the hand's last pick, not this record's: it is left behind
-    if (volRef && !same) { volRef = null; preset = catPreset; resolve = true; fillSel(); }
+    if (impRef || (volRef && !same)) { impRef = null; volRef = null; preset = catPreset; resolve = true; fillSel(); }
     if (same) { volWant = null; if (vw.basis !== basis) { basis = vw.basis; bSeg.set(basis); resolve = true; } }
     else {
       if ((volWant = vw)) resolve = true;
@@ -1519,7 +1553,7 @@ export function createChem(host, api) {
     /** the chem worker's own ledger — `solverCalls` counts every moleculeRHF and rpa it ran (a record's open adds none) */
     workerStat() { return call({ op: 'stat' }); },
     /** 0.5.4 P4 · what is on stage and how far it goes (PLAN R8; R25 §12.5): a thin caller — tell()'s status, the engine's own limits; null before a solve; never a frame's call */
-    capability() { if (!sol) return null; const row = volRef ? { caps: rungRec().caps } : (PRESET_BY_ID.get(preset).records || {})[basis] || null;
+    capability() { if (!sol) return null; const row = impRef ? { caps: { orbitals: true, states: false, rpa: false, tdhf: false } } : volRef ? { caps: rungRec().caps } : (PRESET_BY_ID.get(preset).records || {})[basis] || null;
       return { caps: row ? row.caps : null, observables: { density: !!sol.D || factor(), orbital: true, flow: !!sol.D, states: !row || row.caps.states }, derivatives: 'UNKNOWN', identity: sol.identity, status: said,
         limits: { lmax: COMPONENT_ORDER.length - 1, Z: MAX_Z, densityAO: MAX_MOL_AO, orbitalAO: MOL_LIMITS.ao }, precision: { path: 'f64 → f32 → f16 texel', law: FIELD_LAW },
         online: 'the ground solve or the record\'s open; the spectrum; a kick\'s run; the field on the GPU', cached: 'the worker\'s solve on (atoms, basis, charge); a record on this device; the field per product',
@@ -1541,6 +1575,8 @@ export function createChem(host, api) {
     preset() { return preset; }, row,
     /** V2 · a volume's molecule on the stage (the PICKER's LIBRARY, an `lw:volume=` link, __LW.chem): → the landing, or null with the reason on the status line */
     openVolume(volId, molId, b = null, opts) { return openVolume(volId, molId, b, opts); },
+    openWavefunction(text, name, opts) { return openWavefunction(text, name, opts); },
+    get imported() { return impRef ? { ...impRef } : null; },
     get volume() { return volRef ? { volume: volRef.volume, id: volRef.id, numeral: volRef.numeral, name: volRef.name, basis, rungs: volRef.rungs.slice(), sha256: volRef.sha256 } : null; },
     /** 0.7.3 K2 · METHOD from outside (the verb, __LW.chem): the seg's own road, a hand press; → the solve, or null where it is not offered */
     setMethod(v) { const b = mthS.button(v); if (!b || b.disabled || b.style.display === 'none') return Promise.resolve(null); if (v === method) return solve(preset); mthS.set(v); method = v; return solve(preset).then((r) => { if (r && api.hand) api.hand(preset); return r; }); }, get method() { return method; },

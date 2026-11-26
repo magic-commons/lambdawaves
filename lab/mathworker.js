@@ -51,10 +51,11 @@ import { spectrum, peaks } from './absorb.js';
 import { fitPoles } from './response-fit.js';
 import { createGas } from './gas.js';
 import { buildFile } from './export3d.js';
-import { namesOf } from './names.js';
+import { namesOf, nameOrbitals, characters, coreCount, detectSymmetry } from './names.js';
 import { basisFrom, rinvMatrix, ELEMENT, oneElectron } from './md.js';
 import { flowBalance } from './flow-balance.js'; import { createFlow, continuityOn } from './molecular-flow.js';
 import { validateRecord, decodeRecord } from './library.js';
+import { parseWavefunction, WavefunctionRefused } from './wavefunction-import.js';
 import { BASIS, radial } from './hydrogen.js';
 
 function configure(m) {
@@ -145,6 +146,7 @@ const OPS = {
   'chem.solve': { chem: true, basis: true, run: (m) => T(chemSolve(m)) },
   'chem.ground': { chem: true, basis: true, run: (m) => T(chemGround(m)) },
   'chem.open': { chem: true, basis: true, run: (m) => T(chemOpen(m)) },
+  'chem.import': { chem: true, run: (m) => T(chemImport(m)) },
   'chem.spectrum': { chem: true, basis: true, run: (m) => T(chemSpectrum(m)) },
   'chem.states': { chem: true, basis: true, run: (m) => T(chemStates(m)) },
   'chem.state.vectors': { chem: true, run: (m) => T(chemStateVectors(m)) },
@@ -303,6 +305,30 @@ export function chemOpen(m = {}) {
   chemKey = chemSol.key; driveState = null; if (rtState && rtState.key !== chemKey) rtState = null;
   if (!(r.caps && r.caps.tdhf)) recordOnlyIds.set(chemSol.key, r.id);     // S4a-VERIFY B1
   return { ...chemGround({ atoms, basis: R.basis, charge: R.charge }), record: chemSol.record, ...(r.caps.rpa ? {} : { roots: [], tda: [] }) };   // S4c: a frontier record answers whole — it has no spectrum to wait for
+}
+/** chem.import — external .fchk / .mwfn wavefunction (Lamb of Waves 1.1): CᵀSC = I and Tr(DS) = N_e certified, auto point-group symmetry & orbital naming, zero solverCalls */
+export function chemImport(m = {}) {
+  const t0 = performance.now();
+  let W; try { W = parseWavefunction(m.text, m.name || 'imported.fchk'); } catch (e) { if (e instanceof WavefunctionRefused) throw new Refused(e.message); throw e; }
+  const symmetry = detectSymmetry(W.atoms), tNames = performance.now();
+  const inp = { atoms: W.atoms, S: W.S, C: W.C, eps: W.epsMO, nocc: W.nocc, basis: W.basis, converged: true };
+  const names = nameOrbitals(inp, symmetry), ch = characters(inp, names);
+  names.mos.forEach((mo, i) => { mo.character = ch[i]; }); names.core = Math.min(coreCount(W.atoms), W.nocc); delete names.axes;
+  names.ms = +(performance.now() - tNames).toFixed(2);
+  const extent = W.atoms.reduce((s, a) => Math.max(s, Math.abs(a.x), Math.abs(a.y), Math.abs(a.z)), 0), openMs = +(performance.now() - t0).toFixed(2);
+  const ground = { energy: W.energy, Enuc: W.Enuc, nocc: W.nocc, nAO: W.nAO, order: W.basis.order, hash: W.basis.hash, basis: W.basisName.toLowerCase(),
+    charge: W.charge, electrons: W.electrons, converged: true, dipole: W.dipole, half: extent + 6, symmetry, names,
+    ...(W.cols ? { cols: W.cols } : {}), ...(W.uhf ? { model: 'UHF', multiplicity: W.multiplicity, s2: W.s2, nBeta: W.nBeta } : {}),
+    imported: { format: W.format, name: W.name, formula: W.formula, basisName: W.basisName, methodName: W.methodName, nMO: W.nMO, orthonormality: W.orthonormality, traceError: W.traceError, fractional: W.fractional },
+    timings: { integrals: null, scf: null, rpa: null, names: names.ms, open: openMs } };
+  const key = 'import:' + W.basis.hash + ':' + W.charge;
+  chemSol = { key, sol: { C: W.C, D: W.D, Ds: W.Ds, orbitalEnergies: W.eps, nocc: W.nocc, basis: W.basis }, I: null, ground,
+    spectrum: null, R: null, states: null, atoms: W.atoms, basis: ground.basis, charge: W.charge,
+    record: { id: W.name, hash: W.basis.hash, caps: { orbitals: true, states: false, rpa: false, tdhf: false } } };
+  chemKey = key; driveState = null; rtState = null; recordOnlyIds.set(key, W.name);
+  return { ...ground, atoms: W.atoms, stage: 'full', timings: { ...ground.timings }, eps: Float64Array.from(W.eps), C: Float64Array.from(W.C),
+    D: W.D && Float64Array.from(W.D), ...(W.Ds ? { Ds: Float64Array.from(W.Ds) } : {}), shells: fieldShells(W.basis),
+    probe: W.D && W.nAO <= 46 ? probeOf(chemSol) : null, roots: [], tda: [] };
 }
 /* THE STABILITY VERDICT ON THE WIRE.  stabilityHessian's `lowestApB`/`lowestAmB` are lazy getters and a structured
    clone would READ them, putting two eigensolves of a 315 × 315 back on every benzene reply; the verdict itself is

@@ -372,7 +372,7 @@ export function nameOrbitals(input, sym, opts = {}) {
 }
 function nameWith(input, sym, { energyTol = ENERGY_TOL } = {}) {
   const t0 = (globalThis.performance || Date).now();
-  const { atoms, S, C, nocc } = input, eps = Array.from(input.eps), n = eps.length, group = sym && sym.group;
+  const { atoms, S, C, nocc } = input, eps = Array.from(input.eps), nMO = eps.length, n = (input.basis && input.basis.n) || nMO, cStride = C.length === n * n ? n : nMO, group = sym && sym.group;
   const geomTol = (sym && sym.geomTol) || GEOM_TOL;
   const out = { group: group || null, frame: CONVENTION[group] || null, axes: null, tolerance: { energy: energyTol, geometric: geomTol },
     reliable: false, reason: null, approximate: null, config: null, mos: [], levels: [], aliases: [], ms: 0 };
@@ -409,12 +409,12 @@ function nameWith(input, sym, { energyTol = ENERGY_TOL } = {}) {
   if (exact && worstS > 1e-10) return done(`DᵀSD ≠ S by ${worstS.toExponential(2)}: the AO representation is not a symmetry of the overlap`);
   if (!exact) out.approximate = { geometryBohr: worstGeom, overlap: worstS, residualTolerance: resTol };
   /* the characters: SC = S C once, then χ(R) over a level = Σ_k (S C_k) · (D C_k) */
-  const SC = new Float64Array(n * n);
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const s = S[i * n + j]; if (s === 0) continue; for (let k = 0; k < n; k++) SC[i * n + k] += s * C[j * n + k]; }
+  const SC = new Float64Array(n * nMO);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const s = S[i * n + j]; if (s === 0) continue; for (let k = 0; k < nMO; k++) SC[i * nMO + k] += s * C[j * cStride + k]; }
   /* w_k = C_kᵀ S D C_k per orbital, once per operation; a level's character is the sum over its members */
   for (const o of ops) {
-    const { start, row, val } = o.D, w = o.w = new Float64Array(n);
-    for (let a = 0; a < n; a++) for (let p = start[a]; p < start[a + 1]; p++) { const Ci = a * n, Si = row[p] * n, v = val[p]; for (let k = 0; k < n; k++) w[k] += SC[Si + k] * v * C[Ci + k]; }
+    const { start, row, val } = o.D, w = o.w = new Float64Array(nMO);
+    for (let a = 0; a < n; a++) for (let p = start[a]; p < start[a + 1]; p++) { const Ci = a * cStride, Si = row[p] * nMO, v = val[p]; for (let k = 0; k < nMO; k++) w[k] += SC[Si + k] * v * C[Ci + k]; }
   }
   const chiOf = (o, s0, e0) => { let t = 0; for (let k = s0; k < e0; k++) t += o.w[k]; return t; };
   const near = (x) => Math.abs(x - Math.round(x));
@@ -540,18 +540,18 @@ const EV = 27.211386245988;
  * → [{ kind: 'core'|'σ'|'π'|'lone pair'|null, lcao, source: 'derived' }] per MO
  */
 export function characters(input, names) {
-  const { atoms, S, C, basis } = input, n = names.mos.length, nCore = coreCount(atoms), out = [];
+  const { atoms, S, C, basis } = input, nMO = names.mos.length, n = (basis && basis.n) || nMO, cStride = C.length === n * n ? n : nMO, nCore = coreCount(atoms), out = [];
   const shellOf = (i) => { const o = basis.order ? basis.order[i] : ''; const m = /\s(\d+[spd])/.exec(o); return m ? m[1] : '?'; };
-  for (let k = 0; k < n; k++) {
+  for (let k = 0; k < nMO; k++) {
     const mo = names.mos[k];
     if (k < nCore) { out.push({ kind: 'core', lcao: null, source: 'derived' }); continue; }
     if (atoms.length !== 2 || !mo.irrep) { out.push({ kind: null, lcao: null, source: null }); continue; }
     const wAtom = [0, 0], wShell = {}; let ov = 0;
     for (let i = 0; i < n; i++) {
-      let gi = 0; for (let j = 0; j < n; j++) gi += S[i * n + j] * C[j * n + k];
-      const w = C[i * n + k] * gi, A = basis.bfs[i].atom;
+      let gi = 0; for (let j = 0; j < n; j++) gi += S[i * n + j] * C[j * cStride + k];
+      const w = C[i * cStride + k] * gi, A = basis.bfs[i].atom;
       wAtom[A] += w; wShell[shellOf(i)] = (wShell[shellOf(i)] || 0) + w;
-      for (let j = 0; j < n; j++) if (basis.bfs[j].atom !== A) ov += C[i * n + k] * S[i * n + j] * C[j * n + k];
+      for (let j = 0; j < n; j++) if (basis.bfs[j].atom !== A) ov += C[i * cStride + k] * S[i * n + j] * C[j * cStride + k];
     }
     const shell = Object.entries(wShell).sort((a, b) => b[1] - a[1])[0][0];
     const lam = mo.irrep[0], one = Math.max(...wAtom) > 0.8;
