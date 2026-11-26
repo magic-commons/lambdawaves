@@ -27,7 +27,7 @@ import { el, seg, sw, knob, trig, readout, stepper, graphHover, themeInk, fitTex
 import { rackPager } from './pager.js'; import { select as listSelect } from './mir/controls/select.js';
 import { MOLECULES, RECORD_ONLY, RECORD_GROUP, GROUPS, SECTIONS, moleculeAtoms, moleculeCharge, optionLabel, showMs, CAP_RULE, basis631, MAX_Z } from './molecules.js';
 import { statusOf, FIELD_LAW } from './status.js'; import { MAX_MOL_AO, MOL_LIMITS, setPivot } from './field.js'; import { COMPONENT_ORDER } from './md.js';   // 0.5.4 P4: the status line and capability()'s limits
-import { orbitalName, forms, coreCount, symmetryDefects } from './names.js'; import { sto3gH2 } from './h2ci.js'; import { h2Curve, h2Point, drawCurve } from './h2curve.js';
+import { orbitalName, forms, coreCount, symmetryDefects, subgroupOf } from './names.js'; import { sto3gH2 } from './h2ci.js'; import { h2Curve, h2Point, drawCurve } from './h2curve.js';
 import { fetchRecord, installed, removeRecord, persistOnce, keepSection, storageInfo, safariTab, decodeVibrate } from './library.js'; import { aliasOf, FLASH_HZ } from './flash-law.js';
 import { CATALOGUE } from './catalogue.js'; import { ATOMS } from './atoms.js';   // 0.7.4 C2 · THE SHELF: the tiles' status words, and ‹ ATOMS ›' H–Kr
 import { planePoints } from './slice.js';   // iteration 005 P2: THE CONTINUITY RECORD samples PLANE's own geometry
@@ -852,7 +852,7 @@ export function createChem(host, api) {
         restartEvery: r.restartEvery, restartPolicy: r.restartPolicy, sinceRestart: r.sinceRestart || 0 };
       spec = null; fit = null; fitErr = null;
       pushMatrix(true);                                        // Δρ's reference IS the kicked t = 0
-      refresh(); symmetryLine(rt.D_re, 'RUN'); return r;
+      refresh(); symmetryLine(rt.D_re, 'RUN', rt.D_im); return r;
     });
   }
   function reset() {
@@ -888,7 +888,7 @@ export function createChem(host, api) {
     if (r.restartPolicy) { rt.restartPolicy = r.restartPolicy; rt.sinceRestart = r.sinceRestart; }
     if (r.D_re) rt.D_re = r.D_re; if (r.D_im) rt.D_im = r.D_im; rt.F = factorsOf(r);
     rt.samples = r.samples || rt.samples; append(r.trace);
-    pushMatrix(); if (r.D_re && symDue()) symmetryLine(rt.D_re, 'RUN');
+    pushMatrix(); if (r.D_re && symDue()) symmetryLine(rt.D_re, 'RUN', rt.D_im);
   }
   /** the fit's own copy of the trace, capped at its window; the worker keeps the authoritative one */
   function append(tr) { if (!tr || !rt) return; for (let i = 0; i < tr.length && rt.trace.length < FIT_CAP; i++) rt.trace.push(tr[i]); }
@@ -1173,14 +1173,14 @@ export function createChem(host, api) {
      register's D₀ + ΔD (`certify`) at ≤ 5 Hz, never in a frame; kept ε < 1e-9 · broken > 1e-6 · nearly between; the catalogue's group and frame */
   let symAt = 0; const symDue = () => { const t = performance.now(); return t - symAt >= 200 && !!(symAt = t); }, gsub = (g) => g.replace(/\d/g, (d) => '₀₁₂₃₄₅₆₇₈₉'[d]);
   const num = (x) => (x >= 1e-3 ? String(+x.toPrecision(2)) : x.toExponential(0).replace(/e-(\d+)/, (_, e) => '·10⁻' + e.replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d])));
-  function symmetryLine(D, src) {
-    const sym = (volRef ? rungRec().input.symmetry : PRESET_BY_ID.get(preset).symmetry) || { group: 'C1' }, g = sym.group, say = (v, line, cls = '') => { roSym.set(v, cls); roSym.setSub(line); };
+  function symmetryLine(D, src, Dim = null, atOverride = null, shOverride = null) {
+    const sym = (sol && sol.symmetry) || (volRef ? rungRec().input.symmetry : (PRESET_BY_ID.get(preset) || {}).symmetry) || { group: 'C1' }, g = sym.group, say = (v, line, cls = '') => { roSym.set(v, cls); roSym.setSub(line); };
     if (!sol || !D || g === 'C1') return say(sol && D ? 'C₁' : '—', sol && D ? 'C1 · no symmetry declared' : '');
-    let ops; try { ops = symmetryDefects({ atoms: chemAtoms(preset), shells: sol.shells, D, group: g, frame: sym.frame }); } catch (e) { return say(gsub(g), String(e.message || e), 'warn'); }
+    let ops; try { ops = symmetryDefects({ atoms: atOverride || chemAtoms(preset), shells: shOverride || sol.shells, D, Dim, group: g, frame: sym.frame }); } catch (e) { return say(gsub(g), String(e.message || e), 'warn'); }
     if (!ops.length) return say(gsub(g), 'declared · no table');
-    const kept = ops.filter((o) => o.eps < 1e-9), bad = ops.filter((o) => o.eps > 1e-6), h = ops.length, k = kept.length, o2 = k === 2 && kept[1].name;
+    const kept = ops.filter((o) => o.eps < 1e-9), bad = ops.filter((o) => o.eps > 1e-6), h = ops.length, k = kept.length, sub = subgroupOf(g, kept);
     const worst = Math.max(...ops.map((o) => o.eps)), lo = Math.min(...bad.map((o) => o.eps)), near = h - k - bad.length;
-    say(k === h ? gsub(g) : !bad.length ? `nearly ${gsub(g)} (ε = ${num(worst)})` : src === 'RUN' ? `broken by ${num(lo)} after the kick` : k === 1 ? 'C₁' : o2 ? (/σ/.test(o2) ? 'Cs' : o2 === 'i' ? 'Ci' : 'C₂') : `${k} of ${h} kept`,
+    say(k === h ? gsub(g) : !bad.length ? `nearly ${gsub(g)} (ε = ${num(worst)})` : sub ? `${gsub(g)} → ${gsub(sub)} (ε ≥ ${num(lo)})` : src === 'RUN' ? `broken by ${num(lo)} after the kick` : `${k} of ${h} kept`,
       `${src} · ` + (k === h ? `${h} of ${h} kept · worst ${num(worst)}` : `{${[...new Set(kept.map((o) => o.name))].join(', ')}} kept` + (bad.length ? ` · ${bad.length} broken ≥ ${num(lo)}` : '') + (near ? ` · ${near} nearly` : '')), k === h ? 'ok' : bad.length ? 'warn' : '');
   }
   /* ── the plot ─────────────────────────────────────────────────────────────────────────────────── */
@@ -1333,7 +1333,7 @@ export function createChem(host, api) {
   async function setVib(v, k = vibK, a = vibAmp) {
     const row = !volRef && PRESET_BY_ID.get(preset).vibrate, was = vibOn; vibK = k | 0; vibAmp = Math.min(4, Math.max(0, +a || 0));
     vibOn = !!(v && row && sol && sol.D && basis === 'sto-3g' && !sol.model); vibSw.set(vibOn); if (v && !vibOn && sol && (sol.model || sol.volume)) { status(sol.volume ? VOL : uhf() ? OPEN : LDA_VIB, 'warn'); return false; }
-    if (!vibOn) { vibFr = vibD = vibAt = null; vibJ = -1; if (was && S() && sol && S().pose(model(), sol.shells)) pushMatrix(); if (v) status(row ? 'VIBRATE plays the STO-3G record of a solved molecule' : 'no modes recorded for this molecule', 'warn'); vibSay(); tell(); return false; }
+    if (!vibOn) { vibFr = vibD = vibAt = null; vibJ = -1; if (was && S() && sol && S().pose(model(), sol.shells)) { pushMatrix(); symmetryLine(sol.D, 'still'); } if (v) status(row ? 'VIBRATE plays the STO-3G record of a solved molecule' : 'no modes recorded for this molecule', 'warn'); vibSay(); tell(); return false; }
     setRun(false);
     if (!vib || vib.id !== preset) { const at = preset, got = await fetchRecord(row.hash, { network: true }); if (!vibOn || preset !== at) return false;   /* a molecule left while its modes were read: the later press reads its own */ if (!got.record) { status('VIBRATE: the mode record did not open — ' + got.why, 'warn'); return setVib(false); }
       vib = decodeVibrate(got.record); vibSh = null; modeStep.setItems(vib.name.map((nm, j) => ({ id: String(j), label: `${nm} ${Math.round(vib.omega[j])} cm⁻¹ · ${vib.irrep[j]}` }))); }
@@ -1355,7 +1355,7 @@ export function createChem(host, api) {
     vibAt = vib.atoms.map((a, i) => ({ Z: a.Z, x: a.x + Q * L[o + 3 * i], y: a.y + Q * L[o + 3 * i + 1], z: a.z + Q * L[o + 3 * i + 2] }));
     if (!vibSh) vibSh = sol.shells.map((s) => ({ ...s, center: s.center.slice(), at: vib.atoms.findIndex((a) => a.x === s.center[0] && a.y === s.center[1] && a.z === s.center[2]) }));
     for (const s of vibSh) { const a = vibAt[s.at]; s.center[0] = a.x; s.center[1] = a.y; s.center[2] = a.z; }
-    vibD = vibFr.D.subarray(j * n * n, (j + 1) * n * n); if (S() && S().pose(model(), vibSh)) pushMatrix(); vibSay(held);
+    vibD = vibFr.D.subarray(j * n * n, (j + 1) * n * n); if (S() && S().pose(model(), vibSh)) pushMatrix(); if (symDue()) symmetryLine(vibD, 'VIBRATE', null, vibAt, vibSh); vibSay(held);
   }
   function vibSay(held = vibOn && vib && flash()) {
     const row = !volRef && PRESET_BY_ID.get(preset).vibrate, w = vibOn && vib ? vibW() : 0; rVib.classList.toggle('off', !row);
@@ -1560,7 +1560,7 @@ export function createChem(host, api) {
     setCore(v) { core = !!v; coreSw.set(core); cvCore.hidden = !core; paint(); return core; },
     setValence(v) { valence = !!v; valSw.set(valence); pushMatrix(); refresh(); return valence; },
     kick() { return kick(); },
-    certify(dD) { if (sol && sol.D && symDue()) symmetryLine(sol.D.map((v, k) => v + dD[k]), 'STATES'); },   // the register's ΔD against the ground (statesview.js), at ≤ 5 Hz
+    certify(dD, im = null) { if (sol && sol.D && symDue()) symmetryLine(sol.D.map((v, k) => v + dD[k]), 'STATES', im); },   // the register's ΔD + i·Im D against the ground (statesview.js), at ≤ 5 Hz
     /** RUN n steps and settle — the gate's road, and it never leaves the switch on behind it */
     async run(n) {
       if (!sol) return null;
@@ -1582,7 +1582,7 @@ export function createChem(host, api) {
         } else await new Promise((res) => setTimeout(res, 8));
       }
       } finally { if (mine) { scripted = false; if (!running && S()) S().claim('tdhf', false, 'the scripted RT run has finished'); pushMatrix(); } }   // and the card's own model repaints the last density
-      refresh(); requestSpectrum(true); if (rt) symmetryLine(rt.D_re, 'RUN');
+      refresh(); requestSpectrum(true); if (rt) symmetryLine(rt.D_re, 'RUN', rt.D_im);
       return this.state();
     },
     /** the BASIS control from outside: the same road as the segment — it re-solves, and falls back with a sentence where 6-31+G* is not offered */

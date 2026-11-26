@@ -222,21 +222,112 @@ function overlapDefect({ start, row, val }, S, n) {
   }
   return worst;
 }
-/** THE SYMMETRY CERTIFICATE (0.6.1 F2): ε_g = max|M(g)ᵀ SDS M(g) − SDS| / max|SDS| per operation of a declared group → [{ R, col, name, eps }], [] for
-    C1 or no table.  S never leaves the worker: it is rebuilt from the wire's field shells (md.js's Hermite overlaps); DᵀSD = S accepts each M(g). */
-export function symmetryDefects({ atoms, shells, D, group, frame }) {
-  if (!GROUPS[group] || group === 'C1') return [];
+/** Frobenius norm ‖Mᵀ W M − W‖_F over ALL n × n entries (handles both symmetric Re W and skew-symmetric Im W) */
+function frobDefect({ start, row, val }, W, n) {
+  let s2 = 0;
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+    let s = 0;
+    for (let p = start[a]; p < start[a + 1]; p++) { const Wi = row[p] * n; let t = 0; for (let q = start[b]; q < start[b + 1]; q++) t += W[Wi + row[q]] * val[q]; s += val[p] * t; }
+    const d = s - W[a * n + b]; s2 += d * d;
+  }
+  return Math.sqrt(s2);
+}
+/** THE SYMMETRY STABILIZER (0.6.1 F2 + Lamb of Waves SOL-6 §4): ε_g(t) = ‖U_g(D + i·Dim)U_g† − (D + i·Dim)‖_{S,F} / ‖D + i·Dim‖_{S,F}
+    across every operation of `group` (including D∞h / C∞v axial samples and nuclear framework motion under VIBRATE). */
+export function symmetryDefects({ atoms, shells, D, Dim = null, group, frame }) {
+  const linear = group === 'Dinfh' || group === 'Cinfv';
+  if ((!GROUPS[group] && !linear) || group === 'C1') return [];
   const n = shells.reduce((s, sh) => s + sh.nc, 0), S = new Float64Array(n * n), dist = (a, c) => Math.hypot(a.x - c[0], a.y - c[1], a.z - c[2]);
   const basis = { n, shells: shells.map((sh) => ({ atom: atoms.reduce((b, a, i) => (dist(a, sh.center) < dist(atoms[b], sh.center) ? i : b), 0), l: sh.l, bfs: Array.from({ length: sh.nc }, (_, i) => ({ idx: sh.ao + i })) })) };
   for (const a of shells) for (const b of shells) for (const p of a.prims) for (const q of b.prims) {
     const e = [0, 1, 2].map((x) => etable(a.l, b.l, p.alpha, q.alpha, a.center[x], b.center[x])), pre = (Math.PI / (p.alpha + q.alpha)) ** 1.5, E0 = (x, i, j) => e[x].E[e[x].at(i, j, 0)];
     for (let i = 0; i < a.nc; i++) for (let j = 0; j < b.nc; j++) { const u = CART[a.l][i], v = CART[b.l][j]; S[(a.ao + i) * n + b.ao + j] += p.w[i] * q.w[j] * pre * E0(0, u[0], v[0]) * E0(1, u[1], v[1]) * E0(2, u[2], v[2]); } }
   const mul = (A, B) => { const C = new Float64Array(n * n); for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) { const v = A[i * n + k]; if (v) for (let j = 0; j < n; j++) C[i * n + j] += v * B[k * n + j]; } return C; };
-  const W = mul(mul(S, D), S), top = W.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-300), fr = frameOf(atoms, frame);
-  return operations(group).map(({ R, col }) => {
-    const Rl = mm3(fr.F, mm3(R, tp3(fr.F))), fw = framework(atoms, fr.c, Rl), M = aoRep(basis, fw.perm, Rl), name = GROUPS[group].cols[col][0];
-    if (fw.worst <= GEOM_TOL && overlapDefect(M, S, n) > 1e-10) throw new Error(`${name}: DᵀSD ≠ S — the AO representation is not a symmetry of the overlap`); return { R, col, name, eps: overlapDefect(M, W, n) / top };
+  const Wre = mul(mul(S, D), S), Wim = Dim ? mul(mul(S, Dim), S) : null;
+  let norm2 = 0; for (let i = 0; i < n * n; i++) norm2 += Wre[i] * Wre[i] + (Wim ? Wim[i] * Wim[i] : 0);
+  const denom = Math.max(Math.sqrt(norm2), 1e-300), fr = frameOf(atoms, frame);
+  const ops = linear
+    ? [{ R: I3, col: 0, name: 'E' }, { R: Rz(0.7), col: 1, name: 'C∞' }, { R: Rz(1.9), col: 1, name: 'C∞' }, { R: diag(1, -1, 1), col: 2, name: 'σv' }, { R: diag(-1, 1, 1), col: 2, name: 'σv' },
+      ...(group === 'Dinfh' ? [{ R: INV, col: 3, name: 'i' }, { R: SH, col: 4, name: 'σh' }, { R: C2X, col: 5, name: 'C2′' }] : [])]
+    : operations(group).map(({ R, col }) => ({ R, col, name: GROUPS[group].cols[col][0] }));
+  return ops.map(({ R, col, name }) => {
+    const Rl = mm3(fr.F, mm3(R, tp3(fr.F))), fw = framework(atoms, fr.c, Rl);
+    if (!fw.bijective || fw.worst > 1e-3) return { R, col, name, eps: Math.max(fw.worst, 1e-3), geomBroken: true };
+    let M; try { M = aoRep(basis, fw.perm, Rl); } catch (_) { return { R, col, name, eps: Math.max(fw.worst, 1e-3), geomBroken: true }; }
+    if (fw.worst <= GEOM_TOL && overlapDefect(M, S, n) > 1e-10) throw new Error(`${name}: DᵀSD ≠ S — the AO representation is not a symmetry of the overlap`);
+    const dre = frobDefect(M, Wre, n), dim = Wim ? frobDefect(M, Wim, n) : 0;
+    return { R, col, name, eps: Math.max(fw.worst > GEOM_TOL ? fw.worst : 0, Math.hypot(dre, dim) / denom) };
   });
+}
+
+/** Name the unbroken subgroup of `group` from the operations whose stabilizer defect ε_g < 1e-9 */
+export function subgroupOf(group, kept) {
+  const k = kept.length; if (k <= 1) return 'C₁';
+  if (group === 'Dinfh') { const hasI = kept.some((o) => o.name === 'i'), hasC = kept.some((o) => o.name === 'C∞'), hasSv = kept.some((o) => o.name === 'σv');
+    if (hasC && hasSv && !hasI) return 'C∞v'; if (hasC && hasI && !hasSv) return 'C∞h'; }
+  if (group === 'Cinfv' && kept.some((o) => o.name === 'C∞') && !kept.some((o) => o.name === 'σv')) return 'C∞';
+  if (k === 2) { const n = kept.find((o) => o.name !== 'E')?.name || ''; return /σ/.test(n) ? 'Cs' : n === 'i' ? 'Ci' : 'C₂'; }
+  const detNeg = kept.some((o) => det3(o.R) < 0), hasI = kept.some((o) => o.name === 'i'), hasSh = kept.some((o) => o.name === 'σh' || o.name === 'σ(xy)');
+  if (k === 12 && group === 'D6h') return hasI && hasSh ? 'C₆h' : !hasI && hasSh ? 'D₃h' : !hasI ? 'C₆v' : 'D₃d';
+  if (k === 8 && (group === 'D6h' || group === 'Oh')) return hasI ? 'D₂h' : 'C₄v';
+  if (k === 6) return detNeg ? (hasSh ? 'C₃h' : 'C₃v') : 'D₃';
+  if (k === 4) return hasI ? 'C₂h' : detNeg ? 'C₂v' : 'D₂';
+  return null;
+}
+
+/** Auto-detect the highest-order molecular point group and Mulliken frame { group, frame, geomTol } from nuclear coordinates (bohr) */
+export function detectSymmetry(atoms, tol = 1e-3) {
+  if (!Array.isArray(atoms) || atoms.length <= 1) return { group: atoms && atoms.length === 1 ? 'Oh' : 'C1', frame: { z: [0, 0, 1], x: [1, 0, 0] } };
+  const c = chargeCentre(atoms), ds = atoms.map((a) => [a.x - c[0], a.y - c[1], a.z - c[2]]);
+  const far = ds.reduce((b, d) => ( Math.hypot(...d) > Math.hypot(...b) ? d : b ), [0, 0, 0]);
+  if (Math.hypot(...far) < tol) return { group: 'Oh', frame: { z: [0, 0, 1], x: [1, 0, 0] } };
+  const zLin = unit(far);
+  if (ds.every((d) => Math.hypot(...cross(d, zLin)) <= tol)) {
+    const xPerp = Math.abs(zLin[0]) < 0.9 ? unit(cross(zLin, [1, 0, 0])) : unit(cross(zLin, [0, 1, 0]));
+    const inv = framework(atoms, c, INV);
+    return { group: inv.bijective && inv.worst <= tol ? 'Dinfh' : 'Cinfv', frame: { z: zLin, x: xPerp }, geomTol: Math.max(1e-5, tol) };
+  }
+  /* 3×3 charge-weighted second-moment tensor Q_ab = Σ Z_i d_ia d_ib → principal axes via cyclic Jacobi */
+  const Q = [0, 0, 0, 0, 0, 0, 0, 0, 0], V = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  atoms.forEach((a, idx) => { const d = ds[idx]; for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) Q[r * 3 + q] += a.Z * d[r] * d[q]; });
+  for (let sw = 0; sw < 15; sw++) for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+    const apq = Q[p * 3 + q]; if (Math.abs(apq) < 1e-15) continue;
+    const tau = (Q[q * 3 + q] - Q[p * 3 + p]) / (2 * apq), t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.hypot(1, tau)), cs = 1 / Math.hypot(1, t), sn = t * cs;
+    for (let k = 0; k < 3; k++) { const up = Q[k * 3 + p], uq = Q[k * 3 + q]; Q[k * 3 + p] = cs * up - sn * uq; Q[k * 3 + q] = sn * up + cs * uq; }
+    for (let k = 0; k < 3; k++) { const up = Q[p * 3 + k], uq = Q[q * 3 + k]; Q[p * 3 + k] = cs * up - sn * uq; Q[q * 3 + k] = sn * up + cs * uq;
+      const vp = V[k * 3 + p], vq = V[k * 3 + q]; V[k * 3 + p] = cs * vp - sn * vq; V[k * 3 + q] = sn * vp + cs * vq; }
+  }
+  const axes = [0, 1, 2].map((k) => [V[k], V[3 + k], V[6 + k]]), evals = [Q[0], Q[4], Q[8]];
+  /* Candidate orthonormal frames { z, x } from principal axes + atom/midpoint projections (covers Td S4 axes & D6h/C3v atom planes) */
+  const cands = [], seenF = new Set(), addF = (z0, x0) => {
+    const nz = Math.hypot(...z0); if (nz < 1e-6) return; const z = [z0[0] / nz, z0[1] / nz, z0[2] / nz];
+    const xp = [x0[0] - dot(x0, z) * z[0], x0[1] - dot(x0, z) * z[1], x0[2] - dot(x0, z) * z[2]], nx = Math.hypot(...xp); if (nx < 1e-6) return;
+    const x = [xp[0] / nx, xp[1] / nx, xp[2] / nx], key = [...z, ...x].map((v) => Math.round(v * 1e3)).join(',');
+    if (!seenF.has(key)) { seenF.add(key); cands.push({ z, x }); }
+  };
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== j) { addF(axes[i], axes[j]); addF([-axes[i][0], -axes[i][1], -axes[i][2]], axes[j]); }
+  addF([0, 0, 1], [1, 0, 0]); addF([0, 0, 1], [0, 1, 0]);
+  for (const z of [...axes, [0, 0, 1]]) for (const d of ds) addF(z, d);
+  for (let i = 0; i < Math.min(ds.length, 8); i++) for (let j = i + 1; j < Math.min(ds.length, 8); j++) {
+    const mid = [ds[i][0] + ds[j][0], ds[i][1] + ds[j][1], ds[i][2] + ds[j][2]];
+    for (let k = 0; k < Math.min(ds.length, 8); k++) if (k !== i && k !== j) addF(mid, [ds[k][0] + ds[i][0], ds[k][1] + ds[i][1], ds[k][2] + ds[i][2]]);
+  }
+  const ORDER_DESC = ['Ih', 'Oh', 'D6h', 'Td', 'D5d', 'D5h', 'D3d', 'D3h', 'D2h', 'C3v', 'C2v', 'C2h', 'Cs', 'C2'];
+  const qAlong = (u) => ds.reduce((s, d, i) => s + atoms[i].Z * dot(d, u) ** 2, 0);
+  for (const g of ORDER_DESC) {
+    const ops = operations(g); let best = null, bestScore = Infinity;
+    for (const f of cands) {
+      const fr = frameOf(atoms, f); let worst = 0, ok = true;
+      for (const o of ops) { const fw = framework(atoms, fr.c, mm3(fr.F, mm3(o.R, tp3(fr.F)))); if (!fw.bijective || fw.worst > tol) { ok = false; break; } if (fw.worst > worst) worst = fw.worst; }
+      if (!ok) continue;
+      /* Mulliken tie-breaker: for C2v & D2h, x is perpendicular to a planar molecule (qAlong(x) ≈ 0) */
+      const score = (g === 'C2v' || g === 'D2h' ? qAlong(fr.x) * 1e-3 : 0) + worst;
+      if (score < bestScore) { bestScore = score; best = { group: g, frame: { z: fr.z, x: fr.x }, geomTol: Math.max(1e-5, worst * 4) }; }
+    }
+    if (best) return best;
+  }
+  void evals;
+  return { group: 'C1', frame: { z: [0, 0, 1], x: [1, 0, 0] } };
 }
 /* ── THE CORE ─────────────────────────────────────────────────────────────────────────────────────────────────
  * Frozen-core electrons per element: He for Li–Ne, Ne for Na–Ar, Ar for K–Ca, Ar for Sc–Zn (3d is valence), Ar + 3d¹⁰

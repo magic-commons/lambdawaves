@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { moleculeRHF, registerRecord } from '../lab/rhf-molecule.js';
 import { MOLECULE_BY_ID, moleculeAtoms, moleculeCharge } from '../lab/molecules.js';
-import { nameOrbitals, selfTest, forms, atomForms, coreCount, frontierName, GROUP_IDS, orbitalName } from '../lab/names.js';
+import { nameOrbitals, selfTest, forms, atomForms, coreCount, frontierName, GROUP_IDS, orbitalName, symmetryDefects, subgroupOf, detectSymmetry } from '../lab/names.js';
+import { fieldShells } from '../lab/molecular-field.js';
 import { clusterRanges } from '../lab/canon-gauge.js';
 
 const record = JSON.parse(readFileSync(new URL('../lab/vendor/bse/sto-3g-v1.json', import.meta.url), 'utf8'));
@@ -87,3 +88,52 @@ assert.deepEqual(atomForms({ n: 2, l: 1, m: -1 }), { plain: '2p₋1', typeset: '
 assert.equal(frontierName(-2), 'HOMO−2'); assert.equal(frontierName(3), 'LUMO+2');
 assert.equal(coreCount(moleculeAtoms('C6H6')), 6); assert.equal(coreCount(moleculeAtoms('Br2')), 28); assert.equal(coreCount(moleculeAtoms('H2O')), 1);
 console.log('PASS forms(): 3σg / 1e1g (a) / 1b1 / 1t2 in plain, typeset, latex, ascii and speech; atomForms; coreCount (Br₂ 28: Ar + 3d¹⁰)');
+
+/* 6 · live complex & vibrational symmetry stabilizer + auto point-group detection (Lamb of Waves 1.1) */
+{
+  for (const id of ['H2O', 'NH3', 'CH4', 'N2', 'CO', 'HF', 'CO2', 'C2H4', 'H2CO', 'C6H6']) {
+    const { sol, atoms } = kept[id], det = detectSymmetry(atoms);
+    assert.equal(det.group, sym(id).group, `${id} detectSymmetry group`);
+    const rn = nameOrbitals(input(sol, atoms), det);
+    assert.ok(rn.reliable, `${id} named from auto-detected frame: ${rn.reason}`);
+  }
+  const oct = [{ Z: 16, x: 0, y: 0, z: 0 }, ...[[3, 0, 0], [-3, 0, 0], [0, 3, 0], [0, -3, 0], [0, 0, 3], [0, 0, -3]].map(([x, y, z]) => ({ Z: 9, x, y, z }))];
+  assert.equal(detectSymmetry(oct).group, 'Oh', 'octahedral framework detected as Oh');
+
+  /* Benzene chiral RING current on 1e1g HOMO pair (indices 19, 20): Im D skew-symmetric breaks D6h → C6h (12 of 24 kept) */
+  const { sol: bz, atoms: bzAt } = kept.C6H6, n = bz.integrals.n, bzSh = fieldShells(bz.basis);
+  const still = symmetryDefects({ atoms: bzAt, shells: bzSh, D: bz.D, group: 'D6h', frame: sym('C6H6').frame });
+  assert.equal(still.length, 24);
+  assert.ok(still.every((o) => o.eps < 1e-12), 'benzene ground state keeps all 24 D6h ops');
+  const Dim = new Float64Array(n * n);
+  for (let u = 0; u < n; u++) for (let v = 0; v < n; v++) Dim[u * n + v] = bz.C[u * n + 19] * bz.C[v * n + 20] - bz.C[u * n + 20] * bz.C[v * n + 19];
+  const ring = symmetryDefects({ atoms: bzAt, shells: bzSh, D: bz.D, Dim, group: 'D6h', frame: sym('C6H6').frame });
+  const ringKept = ring.filter((o) => o.eps < 1e-9), ringBad = ring.filter((o) => o.eps > 1e-2);
+  assert.equal(ringKept.length, 12, 'chiral ring current keeps 12 ops of D6h');
+  assert.equal(ringBad.length, 12, 'chiral ring current breaks 12 vertical mirror / C2′ ops');
+  assert.equal(subgroupOf('D6h', ringKept), 'C₆h', 'D6h chiral ring current stabilizer is C₆h');
+
+  /* Linear D∞h (N₂): z-polarizing mix of σg HOMO with σu virtual breaks inversion i → C∞v */
+  const { sol: n2, atoms: n2At } = kept.N2, nn = n2.integrals.n, n2Sh = fieldShells(n2.basis);
+  const n2Still = symmetryDefects({ atoms: n2At, shells: n2Sh, D: n2.D, group: 'Dinfh', frame: sym('N2').frame });
+  assert.ok(n2Still.length === 8 && n2Still.every((o) => o.eps < 1e-12), 'N2 ground state keeps all sampled D∞h ops');
+  const su = kept.N2.r.mos.findIndex((m, idx) => idx >= n2.nocc && m.irrep === 'σu'), sg = kept.N2.r.mos.findIndex((m, idx) => idx < n2.nocc && m.irrep === 'σg');
+  const Dpol = Float64Array.from(n2.D);
+  for (let u = 0; u < nn; u++) for (let v = 0; v < nn; v++) Dpol[u * nn + v] += 0.2 * (n2.C[u * nn + sg] * n2.C[v * nn + su] + n2.C[u * nn + su] * n2.C[v * nn + sg]);
+  const n2Pol = symmetryDefects({ atoms: n2At, shells: n2Sh, D: Dpol, group: 'Dinfh', frame: sym('N2').frame });
+  assert.equal(subgroupOf('Dinfh', n2Pol.filter((o) => o.eps < 1e-9)), 'C∞v', 'polarised N₂ breaks D∞h → C∞v');
+
+  /* Vibrational asymmetric stretch on H₂O (in the molecular plane): breaks C2 and one mirror, keeps molecular-plane Cs */
+  const { sol: w, atoms: wAt } = kept.H2O, wDisp = wAt.map((a) => ({ ...a }));
+  wDisp[1].y += 0.08; wDisp[1].z += 0.06;
+  const wSh = fieldShells(w.basis).map((sh) => {
+    const i = wAt.findIndex((a) => Math.hypot(a.x - sh.center[0], a.y - sh.center[1], a.z - sh.center[2]) < 1e-6);
+    return { ...sh, center: [wDisp[i].x, wDisp[i].y, wDisp[i].z] };
+  });
+  const wVib = symmetryDefects({ atoms: wDisp, shells: wSh, D: w.D, group: 'C2v', frame: sym('H2O').frame });
+  const wKept = wVib.filter((o) => o.eps < 1e-9);
+  assert.equal(wKept.length, 2, 'in-plane asymmetric H₂O distortion keeps E and molecular plane');
+  assert.ok(wVib.some((o) => o.geomBroken), 'broken operations report geomBroken');
+  assert.equal(subgroupOf('C2v', wKept), 'Cs', 'H₂O asymmetric stretch reduces C₂v → Cs');
+}
+console.log('PASS live stabilizer: detectSymmetry (10 anchors + Oh), C₆H₆ chiral current D₆h → C₆h, N₂ D∞h → C∞v, H₂O VIBRATE C₂v → Cs');
