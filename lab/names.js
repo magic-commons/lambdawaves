@@ -372,7 +372,7 @@ export function nameOrbitals(input, sym, opts = {}) {
 }
 function nameWith(input, sym, { energyTol = ENERGY_TOL } = {}) {
   const t0 = (globalThis.performance || Date).now();
-  const { atoms, S, C, nocc } = input, eps = Array.from(input.eps), nMO = eps.length, n = (input.basis && input.basis.n) || nMO, cStride = C.length === n * n ? n : nMO, group = sym && sym.group;
+  const { atoms, S, C, nocc } = input, eps = Array.from(input.eps), nMO = eps.length, n = (input.basis && input.basis.n) || nMO, cStride = C && C.length === n * n ? n : nMO, group = sym && sym.group;
   const geomTol = (sym && sym.geomTol) || GEOM_TOL;
   const out = { group: group || null, frame: CONVENTION[group] || null, axes: null, tolerance: { energy: energyTol, geometric: geomTol },
     reliable: false, reason: null, approximate: null, config: null, mos: [], levels: [], aliases: [], ms: 0 };
@@ -540,7 +540,7 @@ const EV = 27.211386245988;
  * → [{ kind: 'core'|'σ'|'π'|'lone pair'|null, lcao, source: 'derived' }] per MO
  */
 export function characters(input, names) {
-  const { atoms, S, C, basis } = input, nMO = names.mos.length, n = (basis && basis.n) || nMO, cStride = C.length === n * n ? n : nMO, nCore = coreCount(atoms), out = [];
+  const { atoms, S, C, basis } = input, nMO = names.mos.length, n = (basis && basis.n) || nMO, cStride = C && C.length === n * n ? n : nMO, nCore = coreCount(atoms), out = [];
   const shellOf = (i) => { const o = basis.order ? basis.order[i] : ''; const m = /\s(\d+[spd])/.exec(o); return m ? m[1] : '?'; };
   for (let k = 0; k < nMO; k++) {
     const mo = names.mos[k];

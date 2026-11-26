@@ -10,6 +10,7 @@
  * six gains while the seventh is 1, so an n ≤ 6 project's bytes never move.
  */
 import { BASIS, NMAX, narrow } from './hydrogen.js';
+import { highamCorrelation } from './angular-bohr.js';
 /** the shell table's width: the register's n ≤ 7 (the kernel's accumulators, the grid, the faders) */
 export const EQ_SHELLS = NMAX;
 /** Γ_{nn′}'s place in a table's gamma (7 × 7, (re, im) per entry), n and n′ from 1; |Γ_{nn′}|² */
@@ -78,10 +79,9 @@ export function createEqualizer() {
           : p === 'beats' ? [+(i !== j), 0] : p === 'within' ? [+(i === j), 0] : (g[p] || g.flat)(E(i + 1) - E(j + 1));
         const S = i === j ? 1 : s[i] * s[j]; G[(i * D + j) * 2] = re * S; G[(i * D + j) * 2 + 1] = im * S;
       }
-      let { d, V } = jacobi(embed(G, D), D2), big = Math.max(...d.map(Math.abs)), repaired = false;
-      if (PHYSICAL.has(p) && Math.min(...d) < -1e-12 * big) {                       // project to the cone, then restore the unit diagonal
-        const M = new Float64Array(D2 * D2); for (let i = 0; i < D2; i++) for (let j = 0; j < D2; j++) for (let q = 0; q < D2; q++) M[i * D2 + j] += V[i * D2 + q] * Math.max(d[q], 0) * V[j * D2 + q];
-        for (let i = 0; i < D; i++) for (let j = 0; j < D; j++) { const r = Math.sqrt(M[i * (D2 + 1)] * M[j * (D2 + 1)]) || 1; G[(i * D + j) * 2] = M[i * D2 + j] / r; G[(i * D + j) * 2 + 1] = M[(i + D) * D2 + j] / r; }
+      let { d } = jacobi(embed(G, D), D2), big = Math.max(...d.map(Math.abs)), repaired = false;
+      if (PHYSICAL.has(p) && Math.min(...d) < -1e-12 * big) {                       // Higham Dykstra projection onto S_+^D ∩ {diag = 1}
+        highamCorrelation(G, D, jacobi);
         ({ d } = jacobi(embed(G, D), D2)); big = Math.max(...d.map(Math.abs)); repaired = true;
       }
       const lambda = d.sort((a, b) => a - b).filter((_, i) => i % 2 === 0), psd = lambda[0] >= -1e-12 * big;
