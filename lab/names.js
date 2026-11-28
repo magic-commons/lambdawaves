@@ -276,7 +276,7 @@ export function subgroupOf(group, kept) {
   return null;   // an order whose name the count alone cannot tell: the caller says "k of h kept"
 }
 
-/** Auto-detect the highest-order molecular point group and Mulliken frame { group, frame, geomTol } from nuclear coordinates (bohr) */
+/** a point group of the nuclei (bohr) and its Mulliken frame { group, frame, geomTol }, from a fixed search list: a group not on it comes back as a subgroup */
 export function detectSymmetry(atoms, tol = 1e-3) {
   if (!Array.isArray(atoms) || atoms.length <= 1) return { group: atoms && atoms.length === 1 ? 'Oh' : 'C1', frame: { z: [0, 0, 1], x: [1, 0, 0] } };
   const c = chargeCentre(atoms), ds = atoms.map((a) => [a.x - c[0], a.y - c[1], a.z - c[2]]);

@@ -1,6 +1,4 @@
-/* angular-bohr.js — 2D Angular–Bohr (Δm, ΔE) spectrogram, Cesàro–Fejér positive ring filter, Higham correlation-cone
- * Dykstra projection, and Fejér–Riesz reverse-Lissajous Hydrogen wave composer (Lamb of Waves 1.1, SOL-6 §7).
- * Pure, DOM-free. */
+/* angular-bohr.js — the EQUALIZER's maths, DOM-free: the (Δm, ΔE) beat map, the Fejér ring filter, the nearest correlation table (Higham) and COMPOSE's Fejér–Riesz factor. */
 import { BASIS, NMAX, radial, ylm, stateOf } from './hydrogen.js';
 
 export const COMPOSE_PRESETS = [
@@ -51,7 +49,7 @@ export function highamCorrelation(G, D, jacobi, maxIter = 20) {
   }
 }
 
-/** Cesàro–Fejér positive ring synthesis ρ_Q^F(φ) ≥ 0 and analytical L^∞ truncation bound (SOL-6 §7.2) */
+/** the Cesàro–Fejér ring ρ_Q^F(φ) ≥ 0 and its L^∞ truncation bound */
 export function fejerRing(hRe, hIm, qMax, Q, nPhi = 64) {
   const Qc = Math.max(0, Math.min(qMax, Q | 0)), rho = new Float64Array(nPhi), fejer = new Float64Array(nPhi);
   let bound = 0, supErr = 0, minFejer = Infinity;
@@ -259,7 +257,7 @@ export function fejerRieszFactor(samples, M = 6) {
   return { pRe, pIm, rRe, rIm, factorError };
 }
 
-/** Synthesise the minimum-L²-norm Hydrogen superposition in shell `nShell` matching target angular ring ρ(φ) (SOL-6 §7.4) */
+/** the least-norm hydrogen superposition in shell `nShell` whose equatorial ring matches the target ρ(φ) */
 export function fejerRieszCompose({ target = null, preset = null, M = 6, nShell = 5, Z = 1, nPhi = 64 } = {}) {
   const pre = preset ? COMPOSE_PRESETS.find((p) => p.id === preset) : null;
   const samples = Float64Array.from({ length: nPhi }, (_, j) => (target ? Math.max(0, target[j % target.length]) : pre ? pre.fn(2 * Math.PI * j / nPhi) : 1));
