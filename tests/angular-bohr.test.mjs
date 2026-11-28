@@ -59,7 +59,7 @@ console.log('PASS Higham Dykstra correlation-cone projection: PSD, unit diagonal
 }
 console.log('PASS 2D Angular–Bohr & Cesàro–Fejér: exact match to 3D Hydrogen ψ(r*, π/2, φ), ρ_Q^F ≥ 0, and sup error ≤ analytical bound');
 
-/* 3 · Fejér–Riesz spectral factorization & Hydrogen-constrained inverse synthesis (including unit-circle zeros!) */
+/* 3 · Fejér–Riesz spectral factorization & Hydrogen-constrained inverse synthesis */
 {
   for (const pre of COMPOSE_PRESETS) {
     const c = fejerRieszCompose({ preset: pre.id, M: 6, nShell: 7, Z: 1, nPhi: 64 });
@@ -77,5 +77,9 @@ console.log('PASS 2D Angular–Bohr & Cesàro–Fejér: exact match to 3D Hydrog
   const spike = new Float64Array(64); spike[0] = 1; spike[1] = 0.5; spike[63] = 0.5;
   const fSpike = fejerRieszFactor(spike, 6);
   assert.ok(fSpike.factorError < 1e-10, `spike factorError ${fSpike.factorError}`);
+  /* a double zero on the unit circle: random targets of this kind measured up to 1.1e-5, so the tolerance is 1e-4, not the presets' 5e-11 */
+  const dz = Float64Array.from({ length: 64 }, (_, j) => { const p = 2 * Math.PI * j / 64; return (1 - Math.cos(p)) * (1.5 + Math.cos(2 * p + 0.3)); });
+  const fDz = fejerRieszFactor(dz, 6);
+  assert.ok(fDz.factorError < 1e-4, `double zero at φ = 0: factorError ${fDz.factorError}`);
 }
-console.log('PASS Fejér–Riesz inverse composer: < 1e-11 on unit-circle zeros, exact n=7 Hydrogen ring synthesis, and n=3 selection-rule obstruction');
+console.log('PASS Fejér–Riesz inverse composer: the presets to 5e-11, a double zero on the unit circle within 1e-4, n=7 Hydrogen ring synthesis, and n=3 selection-rule obstruction');

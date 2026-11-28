@@ -1,6 +1,4 @@
-/* lab/windows/equalizer.js — THE BEAT EQUALIZER window (`equalizer`), its AUDIO IN (lab/eq-audio.js), THE CHORD (lab/chord-audio.js),
- * and Lamb of Waves 1.1's 2D Angular–Bohr (Δm × ΔE) spectrogram, Cesàro–Fejér filter & Fejér–Riesz inverse Hydrogen composer.
- * It returns syncEq for the loop; app.state.eq / app.state.chord / app.state.eqNoNodes are its own. */
+/* lab/windows/equalizer.js — THE BEAT EQUALIZER window (`equalizer`): SHELLS, the Δm × ΔE beat map, COMPOSE, its AUDIO IN and THE CHORD; returns syncEq for the loop. */
 import { TIER } from '../tier.js';
 import { el, sw, seg, knob, readout, group, fader, stepper, hint } from '../mir/kit.js';
 import { createEqualizer, EQ_PRESETS, EQ_SHELLS } from '../equalizer.js'; import { createEqAudio } from '../eq-audio.js'; import { createChord } from '../chord-audio.js';
@@ -19,24 +17,24 @@ export function createEqualizerCard(app) {
   bohrHead.hidden = compHead.hidden = true;
   const modeSeg = seg({ aria: 'Equalizer view', value: 'shells', options: [
     { id: 'shells', label: 'SHELLS', title: '7×7 shell coherence mixer' },
-    { id: 'bohr', label: 'Δm × ΔE', title: '2D angular–Bohr beat map & Fejér filter' },
-    { id: 'compose', label: 'COMPOSE', title: 'Draw an angular ring via Fejér–Riesz' }],
+    { id: 'bohr', label: 'Δm × ΔE', title: 'The beats by Δm and by energy' },
+    { id: 'compose', label: 'COMPOSE', title: 'Draw a ring for hydrogen to play' }],
     onChange: (v) => { viewMode = v; eqHead.hidden = rFd.hidden = v !== 'shells'; bohrHead.hidden = v !== 'bohr'; compHead.hidden = v !== 'compose';
-      eqNote.textContent = v === 'shells' ? 'the beats fade, the shells stay' : v === 'bohr' ? '2D (Δm, |ΔE|) channels + positive Cesàro–Fejér ring ρ_Q(φ) ≥ 0' : 'drag the polar ring: Fejér–Riesz P(e^{iφ}) sculpts Hydrogen shell n';
+      eqNote.textContent = v === 'shells' ? 'the beats fade, the shells stay' : v === 'bohr' ? 'the beats by Δm and by energy, and the ring they draw, never below zero' : 'drag on the ring to draw a shape; one hydrogen shell plays it';
       if (v === 'compose' && !lastComp) lastComp = fejerRieszCompose({ target: compSamples, M: 6, nShell: compN, Z: getZ(), nPhi: NPHI });
       eqKey = ''; syncEq(false); } });
   modeRow.appendChild(modeSeg.root);
-  const mix = el('div', 'eq-mix', gEq), eqCv = el('canvas', 'eq-grid', mix);
+  const mix = el('div', 'eq-mix', gEq), eqCv = el('canvas', 'eq-grid', mix); eqCv.setAttribute('role', 'img'); eqCv.setAttribute('aria-label', 'EQUALIZER: the shell grid, the beat map, or the ring COMPOSE draws on');
   const eqStep = stepper({ aria: 'Equalizer preset', items: EQ_PRESETS.map((p) => ({ id: p.id, label: p.label })), value: eq.preset, cls: 'mol-step', onChange: (id) => { eq.setPreset(id); syncEq(true); hNote(); } });
   ui.eqPick = (id) => { eqStep.set(id); eq.setPreset(id); syncEq(true); hNote(); };   // 0.6.6 G1: the stepper's road for THE VERB TABLE's switch
   const eqRo = readout({ label: 'PURITY', value: '1.000', sub: 'pure' }), rFd = el('div', 'eq-faders', mix);
   const eqFd = Array.from({ length: EQ_SHELLS }, (_, i) => i).map((i) => fader({ label: 'n ' + (i + 1), min: 0, max: 1, value: 1, fmt: (v) => Math.round(v * 100) + '%', onInput: (v) => { eq.setGain(i, v); syncEq(true); }, onChange: hNote }));
   eqHead.append(eqStep.root, eqRo.root); eqFd.forEach((f, i) => { hint(f.root, 'Shell n = {n} · lower it to fade its beats', { n: i + 1 }); rFd.appendChild(f.root); });   // 039 V7: the label is hidden (skin.css), the hint says n
-  /* Δm × ΔE controls: Cesàro–Fejér cutoff Q + analytical L^∞ error bound readout */
+  /* Δm × ΔE: the Fejér cutoff Q and its error bound */
   const qKnob = knob({ label: 'FEJÉR Q', min: 1, max: 12, step: 1, value: fejerQ, title: 'Cesàro–Fejér angular cutoff Q', fmt: (v) => 'Q = ' + Math.round(v), onInput: (v) => { fejerQ = Math.round(v); eqKey = ''; syncEq(false); } });
   const bohrRo = readout({ label: 'FEJÉR BOUND', cls: 'wide', value: '0.00', sub: 'ρ_Q(φ) ≥ 0' });
   bohrHead.append(qKnob.root, bohrRo.root);
-  /* COMPOSE controls: Fejér–Riesz inverse synthesis into Hydrogen shell n */
+  /* COMPOSE: a drawn ring played by one hydrogen shell; a drag composes at most once a frame */
   const applyCompose = (commit) => {
     if (whyNow()) return;
     const res = lastComp = fejerRieszCompose({ target: compSamples, M: 6, nShell: compN, Z: getZ(), nPhi: NPHI });
@@ -50,7 +48,8 @@ export function createEqualizerCard(app) {
   compStep.root.title = 'Target angular density profile';
   const nKnob = knob({ label: 'SHELL n', min: 2, max: 7, step: 1, value: compN, title: 'Carrier Hydrogen shell n (|m| < n)', fmt: (v) => 'n = ' + Math.round(v),
     onInput: (v) => { compN = Math.round(v); applyCompose(false); }, onChange: () => hNote() });
-  const compRo = readout({ label: 'RESIDUAL', cls: 'wide', value: '0.0%', sub: 'Fejér–Riesz fit' });
+  const compRo = readout({ label: 'RESIDUAL', cls: 'wide', value: '0.0%', sub: 'against the drawn ring' });
+  let composeDue = false; const composeSoon = () => { if (composeDue) return; composeDue = true; requestAnimationFrame(() => { composeDue = false; applyCompose(false); }); };
   compHead.append(compStep.root, nKnob.root, compRo.root);
   const paintStrokeAt = (e) => {
     const r = eqCv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = 0.42 * Math.min(r.width, r.height);
@@ -59,7 +58,7 @@ export function createEqualizerCard(app) {
     const idx = Math.round(ang / (2 * Math.PI) * NPHI) % NPHI;
     for (const [d, w] of [[-1, 0.4], [0, 1], [1, 0.4]]) { const k = (idx + d + NPHI) % NPHI; compSamples[k] = compSamples[k] * (1 - w) + amp * w; }
     if (compPreset !== 'custom') { compPreset = 'custom'; compStep.set('custom'); }
-    applyCompose(false);
+    composeSoon();
   };
   eqCv.addEventListener('pointerdown', (e) => { if (viewMode !== 'compose' || whyNow()) return; dragging = true; eqCv.setPointerCapture(e.pointerId); paintStrokeAt(e); });
   eqCv.addEventListener('pointermove', (e) => { if (dragging && viewMode === 'compose') paintStrokeAt(e); });
@@ -86,8 +85,8 @@ export function createEqualizerCard(app) {
     const t = why ? null : eq.table({ Z: getZ(), rates, populated: P, pops }), G = t && t.gamma, m = G ? t.mode : 0;
     if (t || eqT) { field.setEqualizer(t); schedule(TIER.RECONSTRUCT); } eqT = eq.last = t;
     gEq.classList.toggle('eq-off', !!why); gEq.title = why ? 'Hydrogen only: ' + why : ''; eqFd.forEach((f, i) => { f.setDisabled(!!why || aud.on); f.set(eq.gains[i]); });
-    qKnob.setDisabled(!!why); nKnob.setDisabled(!!why);
-    eqStep.set(eq.preset); eqRo.set(G ? t.purity.toFixed(3) : '1.000'); eqRo.setSub(t && !G ? t.gate : G && t.repaired ? 'repaired (Higham)' : ['pure', 'mixture · no phase', 'signed · relative floor 2·10⁻⁴'][m]);
+    qKnob.setDisabled(!!why); nKnob.setDisabled(!!why); compStep.setDisabled(!!why);
+    eqStep.set(eq.preset); eqRo.set(G ? t.purity.toFixed(3) : '1.000'); eqRo.setSub(t && !G ? t.gate : G && t.repaired ? 'repaired to the nearest valid mix' : ['pure', 'mixture · no phase', 'signed · relative floor 2·10⁻⁴'][m]);
     if (hand && m === 2 && eqMode !== 2) { mat.view = VIEW.real; ui.viewSeg.set('real'); wSpec.setStatus('a signed table: VIEW is Re ψ, its lobes in two colours', 'live'); }
     eqMode = m; const nn = app.state.eqNoNodes = !!(G && m === 1 && t.lambdaMin > 1e-3 * t.lambda[t.lambda.length - 1]);   // E4: a positive-definite mixture has no zeros
     if (ui.vorOn) ui.vorOn.disabled = nn; if (ui.pOn) ui.pOn.setDisabled(nn);   // VORTEX's switch is its module's (no handle here)
@@ -149,9 +148,8 @@ export function createEqualizerCard(app) {
   function drawCompose(cv) {
     const { g, ink, dpr, px, C } = setupCv(cv, false);
     const res = lastComp || (lastComp = fejerRieszCompose({ target: compSamples, M: 6, nShell: compN, Z: getZ(), nPhi: NPHI }));
-    const blocked = res.shellResidual > 0.05;
-    compRo.set((100 * res.shellResidual).toFixed(1) + '%', blocked ? 'warn' : 'ok');
-    compRo.setSub((blocked ? `m > n−1 truncated at n=${res.nShell}` : `exact on n=${res.nShell} (|m|≤${res.nShell - 1})`) + ` · |P|² ${res.factorError.toExponential(1)}`);
+    compRo.set((100 * res.totalResidual).toFixed(1) + '%', res.totalResidual > 0.05 ? 'warn' : 'ok');   // how far the atom's ring is from the drawn one, whatever the shell can hold
+    compRo.setSub(`shell n=${res.nShell} (|m| ≤ ${res.nShell - 1}) ${(100 * res.shellResidual).toFixed(1)}% from its ideal ring` + (res.shellResidual > 0.05 ? ', a higher |m| cut' : '') + ` · |P|² ${res.factorError.toExponential(1)}`);
     const cx = px / 2, cy = px / 2, R = 0.42 * px;
     g.globalAlpha = 0.14; g.strokeStyle = ink; g.lineWidth = dpr;
     for (const f of [0.5, 1]) { g.beginPath(); g.arc(cx, cy, R * f, 0, 2 * Math.PI); g.stroke(); }

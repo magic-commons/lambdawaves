@@ -623,6 +623,7 @@ body.mod-arming .mir-select, body.mod-arming .k:not([data-param]) { opacity: .45
 .mol-step .mir-step-row { width: 100%; justify-content: space-between; }
 .mol-step .mir-step-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eq-grid { display: block; }   /* 0.6.0 B2: the BEAT EQUALIZER's 6 × 6 shell grid, one texel a cell */
+.eq-mix .eq-grid { touch-action: none; }   /* COMPOSE draws on it: a finger's drag is the stroke, never a scroll */
 .grp.eq-off > :not(.grp-lbl) { opacity: var(--state-disabled, .38); pointer-events: none; }   /* stood down: the title on the group says why */
 .mol-pick .mir-step-name { padding: 0; }
 .mol-pick select.sel { width: 100%; min-height: var(--step-b); padding: 0 var(--sp-2); border: 0; background: transparent; box-shadow: none; appearance: none;
