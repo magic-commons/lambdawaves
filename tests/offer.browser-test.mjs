@@ -167,7 +167,7 @@ try {
   assert.equal(s4.state, 'ready'); assert.equal(s4.pane.shown, true); assert.equal(s4.offered, 'offer-test-second-build');
   pass(`a touched session (${s4.rows} ring rows, depth ${s4.depth}) is offered — the pane up for build ${s4.offered} — and take is not called`);
 
-  /* ── 5 · a dirty project asks first; no is no, yes marks it clean and takes.  033: the question is the kit's dialog (UPDATE WITHOUT
+  /* ── 5 · a dirty project asks first; no is no, yes takes and leaves the mark alone (046 D3: a refused take keeps the work unsaved).  033: the question is the kit's dialog (UPDATE WITHOUT
         SAVING? · KEEP WORKING | UPDATE ANYWAY), never window.confirm — the upgrade rig found a take dying on the native alert ── */
   const d0 = await g.ev(`window.__ask = () => [...document.querySelectorAll('.mir-dialog, [role="alertdialog"], [role="dialog"]')].find((d) => /WITHOUT SAVING/.test(d.textContent) && d.isConnected && !d.hidden && getComputedStyle(d).opacity !== '0') || null;   // a closed dialog leaves by presence(): a moment of fade, then removed
     window.__answer = (re) => { const a = __ask(); const b = a && [...a.querySelectorAll('button')].find((x) => re.test(x.textContent)); if (b) b.click(); return !!b; };
@@ -184,9 +184,18 @@ try {
   await g.ev(`await __until(() => __ask()); return __answer(/UPDATE ANYWAY/);`);
   const s5b = await g.ev(`await __until(() => __LW.sw.state === 'taking' && !__ask()); return { asked: !!__ask(), taken: window.__taken ?? null, state: __LW.sw.state, dirty: __LW.projects.dirty, shown: __pane().shown, errors: __e.slice() };`);
   assert.equal(s5b.asked, false); assert.ok(s5b.taken && !s5b.taken.alone, 'yes did not take: ' + JSON.stringify(s5b)); assert.equal(s5b.state, 'taking');
-  assert.equal(s5b.dirty, false, 'yes must mark the project clean before the take'); assert.equal(s5b.shown, false);
+  assert.equal(s5b.dirty, true, 'yes must not mark unsaved work clean: the take can still be refused'); assert.equal(s5b.shown, false);
   assert.deepEqual(s5b.errors, []);
-  pass(`a dirty project asks before the swap, in the kit's dialog: KEEP WORKING left take uncalled, state ready, the project dirty and the popup back up; UPDATE ANYWAY marked it clean and took it as a press`);
+  /* 046 D3 · TWO WINDOWS, ONE UPDATE: the asking tab's own reload meets no leave-page question; the worker refuses (a second window), LATER —
+     the work is still unsaved, and the guard is back */
+  const s5c = await g.ev(`const leave = () => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; };
+    const taking = leave(); __LW.sw.message({ type: 'LW_SW_BUSY', windows: 2 }); await __until(__up); __pane(); return { taking };`);
+  t = await g.tap('#lwOffer .mir-dialog-actions .trig:last-child'); assert.equal(t.ok, 1, 'LATER not pressable after the refusal: ' + JSON.stringify(t));
+  const s5d = await g.ev(`await __until(() => !__pane().shown); const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e);
+    return { state: __LW.sw.state, asked: __LW.sw.asked, dirty: __LW.projects.dirty, guard: e.defaultPrevented };`);
+  assert.equal(s5c.taking, false, 'the tab that asked must reload without the leave-page question');
+  assert.deepEqual(s5d, { state: 'ready', asked: false, dirty: true, guard: true }, 'a refused take must leave the work unsaved: ' + JSON.stringify(s5d));
+  pass(`a dirty project asks before the swap, in the kit's dialog: KEEP WORKING left take uncalled, state ready, the project dirty and the popup back up; UPDATE ANYWAY took it as a press with no leave-page question; refused (a second window) and put off, the project is still unsaved and guarded`);
   const linkHref = await g.ev(`return __LW.link.mint().href;`);   // for scene 13: a real boot at a link
   const linkB = await g.ev(`__LW.mat.exposure = 1.9; return __LW.link.mint().href;`);   // for scene 16: a second link to paste over it
   assert.equal(typeof linkB, 'string', 'no second link minted: ' + JSON.stringify(linkB));

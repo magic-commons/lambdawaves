@@ -174,12 +174,12 @@ export function createSwClient({ buildBadge, setStatus, getProjects, untouched, 
         try { swClient.take(quiet ? { alone: true } : opt && opt.force ? { force: true } : {}); } catch (e) { swClient.error = String(e && e.message || e); return false; }
         return true;
       };
-      if (projects && projects.dirty) {
+      if (projects && projects.dirty && !(opt && opt.approved)) {   // approved: refresh() asked this question already
         if (quiet) return false;                           // cannot happen — untouched() includes !dirty — but the guard stays
         /* 033: the question is the kit's dialog, never a native confirm — an alert over the app, which headless Firefox (and a
            distracted hand) answers with cancel; the upgrade rig found the take dying on it.  → a Promise<boolean> on this road only */
         return confirmDialog(UNSAVED, { title: 'UPDATE WITHOUT SAVING?', yes: 'UPDATE ANYWAY', no: 'KEEP WORKING', danger: true })
-          .then((ok) => { if (!ok || swClient.state !== 'ready') return false; projects.markClean(); return go(); });
+          .then((ok) => { if (!ok || swClient.state !== 'ready') return false; return go(); });   // 046 D3: never markClean — a refused take (a second window) keeps the work unsaved; the asking tab's reload passes the guard by `asked`
       }
       return go();
     },
@@ -214,9 +214,8 @@ export function createSwClient({ buildBadge, setStatus, getProjects, untouched, 
           if (reg.waiting) {                               // the press's own road, so a refusal (other windows) is offered the same way
             const w = reg.waiting;
             if (!swClient.take) swClient.take = (o) => w.postMessage({ type: 'LW_SW_SKIP_WAITING', ...o });
-            if (discardApproved) projects.markClean();
             swClient.state = 'ready';
-            return swClient.accept();
+            return swClient.accept({ approved: discardApproved });
           }
           await reg.unregister();
         }
@@ -224,7 +223,6 @@ export function createSwClient({ buildBadge, setStatus, getProjects, untouched, 
           const names = await caches.keys();
           await Promise.all(names.filter((name) => name.startsWith('lw-lab-')).map((name) => caches.delete(name)));
         }
-        if (discardApproved) projects.markClean();
         swClient.asked = true;
         try { sessionStorage.setItem('lw.repair', '1'); } catch (_) {}   // 033: the repair road continues after the reload (repairBoot)
         swClient.say('UPDATE · CACHE CLEARED · RELOADING…', 'update: the build cache cleared; reloading (your volumes, projects and settings are untouched)');

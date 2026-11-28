@@ -390,7 +390,7 @@ export function createNotebook(app) {
       /* 039 W4: the kit's NAME and SAVE TO fields stop every key's travel, so the Escape that closes FOLDERS is taken before them (FOR-KIT) */
       addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.isComposing && e.target.closest && e.target.closest('.sv-fields') && projects.folders.isOpen() && projects.folders.win.root.contains(e.target)) { e.preventDefault(); projects.folders.close(); } }, true);
       addEventListener('beforeunload', (e) => {
-        if (!projects.dirty) return;
+        if (!projects.dirty || (app.host.swClient && app.host.swClient.asked)) return;   // 046 D3: the tab that asked for the update said yes already (sw-client.js accept)
         /* 034 F8 (Josh: "'Repair - Installed - Reloading' seems to be stuck … the firefox warning"): REPAIR asked already (its own dialog,
            sw-client.js refresh) — its reloads never meet the browser's leave-page prompt */
         let repair = null; try { repair = sessionStorage.getItem('lw.repair') || (Math.abs(Date.now() - 2500 - (+sessionStorage.getItem('lw.stage') || 0)) <= 2500 ? 'stage' : null); } catch (_) {}   // …nor the stage's own reload after a lost device (controller.js stageLost writes lw.stage in the reload's task; the session resumes)
