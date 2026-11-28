@@ -104,12 +104,14 @@ export function createMolecules(app) {
   /* 034 F5 · while a load is up, ESC is its emergency stop: a layer of THE ESCAPE STACK (lab/actions.js), put away when the load ends */
   const chemLoading = cardLoading(wChem, 'chem'); let escStop = null;
   const loading = (v) => { chemLoading(v); if (v && !escStop) escStop = app.sh.ACTIONS.escape.push(() => { escStop = null; if (app.state.chem) app.state.chem.halt(); }, { fields: true }); else if (!v && escStop) { escStop(); escStop = null; } };
+  const head = { shown: 0, md: null, key: null, want: null, bye: null };   // THE MOLECULE'S HEAD (0.5.1 D2, below); here because setOn's road lets it go
   app.state.chem = createChem(wChem.body, { say, active: () => canPresent(wChem), loading, stopWorker: () => solveChem.reset && solveChem.reset(), strike: (F) => app.state.orbitals && app.state.orbitals.strike(F), moreOpen: FIRST_RUN.more, modHand: (id, v) => app.ctl.modHand(id, v),   // iteration 007 (MIR check B2): a hand on a ROUTED dial moves its base   // 0.4.0 S0: the MORE fold; folded on every first run since iteration 001
     solve: (msg, fallback, pluck) => solveChem(msg, fallback, pluck), balance, plane: () => app.w.slice,
     modBase: (id, v) => { const H = app.state.modHost; if (H && H.registry.has(id)) H.registry.setBase(id, v); },   // iteration 007 O: an UNROUTED hand on the ORBITAL is its base at once (syncBases runs only while the modulation clock does)   // iteration 005 P2: THE CONTINUITY RECORD samples PLANE's own geometry
     repaint(rebuild) { schedule(rebuild ? TIER.REBUILD : TIER.PRESENT); },
     status(t, cls) { wChem.setStatus(t, cls); },
-    setOn(v) { moleculeMode(v); switching(v); app.w.stageTextTick(); if (app.hooks.status) app.hooks.status(); }, said: () => app.hooks.status && app.hooks.status(),   // 0.5.4 P4: the STATUS row (informational.js)
+    setOn(v) { if (!v && head.bye) head.bye(); moleculeMode(v); switching(v);   // 046 R2: HYDROGEN (and NEW, a project or demo in it) takes THE HEAD off the stage
+      app.w.stageTextTick(); if (app.hooks.status) app.hooks.status(); }, said: () => app.hooks.status && app.hooks.status(),   // 0.5.4 P4: the STATUS row (informational.js)
     viewed: (hand) => { if (ui.styleSync) ui.styleSync(); const R = app.state.register; if (!R) return; if (hand && app.state.chem.view === 'orbital') R.setMode('orbital'); R.follow(hand); },   // iteration 008 U: ON, VIEW or a file moved — the register follows the one state; R: a HAND's VIEW ORBITAL shows the ladder its cursor stands on
     cursor: () => { if (app.state.register) app.state.register.orbitals.paint(); },   // iteration 008 R: the ORBITAL dial's orbital, the VIEW or ON moved — the ladder redraws its cursor
     hand: (id) => headPick(id), wake,                                // 0.5.1 D2: a HAND pick (the dropdown, ON, a notebook link)   // 038 C1: and a powered-off card wakes for one
@@ -125,11 +127,11 @@ export function createMolecules(app) {
      the live solve) in THE FADE's seat once THIS molecule's solve lands — held until Escape, a press on the picture after 2.5 s, or
      the next pick: the dismiss half of the kit's greet (info/page.js; λWAVES has no pages model).  A restore, an undo, a project,
      link or demo open never shows it — none comes through `hand`.  `head.shown` is the gate's witness (__LW.head). */
-  const head = { shown: 0, md: null, want: null, bye: null };
   function headPick(id) { if (head.bye) head.bye(); head.want = id; headLand(app.state.chem.solution()); }
   /* 2026-10-16 (Josh, iteration 001): the head left the stage — iteration 007 brings it back only as INFORMATIONAL › ANNOUNCE › MOLECULE HEAD
      (the kind `head`, off on a first run): with the switch off a pick waits for nothing */
   function headLand(sol) {
+    if (head.bye && (!sol || sol.key !== head.key)) head.bye();   // 046 R2: the head is its own solve's — another molecule's landing (a demo, a project, an undo) takes it
     const id = head.want, row = id && MOLECULE_BY_ID.get(id), T = app.state.stageText;
     if (!T || !T.wants('head')) { head.want = null; return; }
     if (!row || !sol) return;
@@ -138,7 +140,7 @@ export function createMolecules(app) {
     head.want = null;
     const md = moleculeHead({ molecule: row, basis: app.state.chem.basis, ground: sol, stem: sol.stem, status: app.state.chem.said });   // 0.5.4 P4: tell() ran before notify()
     if (!md || !T.announce(md, 0)) return;
-    head.shown++; head.md = md;
+    head.shown++; head.md = md; head.key = sol.key;
     const life = new AbortController(), until = performance.now() + 2500, bye = head.bye = () => { life.abort(); if (head.bye === bye) head.bye = null; T.dismiss(md); };
     life.signal.addEventListener('abort', app.sh.ACTIONS.escape.push(bye));   // 021 I1: a layer of THE ESCAPE STACK (lab/actions.js) until it goes
     dom.canvas.addEventListener('pointerdown', () => { if (performance.now() >= until) bye(); }, { signal: life.signal, passive: true });

@@ -96,6 +96,26 @@ try {
   assert.deepEqual(t3.after, { shown: 0, fades: 0 }); assert.equal(t3.announced, 0, 'a handless road announced: ' + JSON.stringify(t3));
   assert.deepEqual(t3.errs, []);
   pass(`no head on a handless road: ${t3.undo.undos} undos back to WATER, a link open, the water demo's open (MOLECULES on: ${t3.demo.on}) and a hand pick under STAGE TEXT off — 0 heads, 0 fades, 0 announcements`);
+  /* ── 4 · THE HEAD LEAVES WITH ITS MOLECULE (046 R2): another molecule's landing (a demo open) takes it, HYDROGEN takes it and NEW does
+         not bring it back; a lane's ORBITAL step speaks under MOLECULES and says nothing on the hydrogen stage ── */
+  const t4 = await ev(`const S = __LW.stageText, Hd = __LW.head, P = __LW.layout.projects, c = __LW.chem; ${ASK} __discard.yes = true;
+    if (!c.on) { __LW.actions.run('mode'); await __until(() => c.on, 8000); }
+    let n0 = Hd.shown; __pick('H2O'); await __until(() => Hd.shown === n0 + 1); await __w(300); const water = S.banner === Hd.md;
+    await P.demo('benzene-pi'); await __until(() => { const s = c.solution(); return s && /^C6H6\\|/.test(s.key); }); await __w(600);
+    const demo = { banner: S.banner, fades: __fades() };
+    n0 = Hd.shown; __pick('NH3'); await __until(() => Hd.shown === n0 + 1); await __w(300); const nh3 = S.banner === Hd.md && c.on;
+    const steps = async () => { const p0 = S.stats.pops, [lo, hi] = c.span(); c.stepOrbital(lo, true); await __w(120); c.stepOrbital(hi, true); await __w(120); return S.stats.pops - p0; };
+    const molPops = await steps();
+    __LW.actions.run('mode'); await __w(500); const hydrogen = { on: c.on, banner: S.banner, fades: __fades(), pops: await steps() };
+    await __LW.actions.run('new'); await __w(1500); const fresh = { on: c.on, banner: S.banner, fades: __fades() };
+    return { water, demo, nh3, molPops, hydrogen, fresh, errs: __e.slice() };`);
+  assert.ok(t4.water && t4.nh3, 'the hand picks did not show their heads: ' + JSON.stringify(t4));
+  assert.deepEqual(t4.demo, { banner: null, fades: 0 }, 'a demo of another molecule left WATER\'s head on the stage: ' + JSON.stringify(t4));
+  assert.ok(t4.molPops >= 1, 'a lane step under MOLECULES did not speak: ' + JSON.stringify(t4));
+  assert.deepEqual(t4.hydrogen, { on: false, banner: null, fades: 0, pops: 0 }, 'HYDROGEN kept a molecule\'s words on the stage: ' + JSON.stringify(t4));
+  assert.deepEqual(t4.fresh, { on: false, banner: null, fades: 0 }, 'NEW brought a molecule\'s head back: ' + JSON.stringify(t4));
+  assert.deepEqual(t4.errs, []);
+  pass('the head leaves with its molecule: a demo of BENZENE took WATER\'s head, HYDROGEN took NH₃\'s and NEW kept the stage clear; a lane\'s ORBITAL step spoke ' + t4.molPops + '× under MOLECULES and 0× on the hydrogen stage');
 } catch (e) {
   failed = true; console.error(e);
 } finally {

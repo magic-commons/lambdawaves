@@ -108,7 +108,7 @@ export function createChem(host, api) {
   const row = () => (impRef ? { id: impRef.key, name: impRef.name, formula: impRef.formula, charge: impRef.charge, sub: impRef.sub } : volRef ? { id: volRef.key, name: volRef.name, formula: volRef.meta.formulaM || volRef.meta.formula, charge: volRef.charge, volume: 'VOL. ' + volRef.numeral, sub: volRef.sub } : PRESET_BY_ID.get(preset) || null);
 
   /** the dial's own label: knob() paints on construction and calls fmt() at once, so this is HOISTED */
-  const sayOrbital = () => { if (api.say && sol) api.say('orbital', 'ORBITAL · ' + orbFmt(orbital), { hold: true }); };   // iteration 007: the dial under the hand, on the stage while INFORMATIONAL › ORBITAL DIAL is on
+  const sayOrbital = () => { if (api.say && sol && on) api.say('orbital', 'ORBITAL · ' + orbFmt(orbital), { hold: true }); };   // iteration 007: the dial under the hand, on the stage while INFORMATIONAL › ORBITAL DIAL is on; 046 R2: and MOLECULES is (a lane stepping chem.orbital under HYDROGEN says nothing)
   function orbFmt(k) { return sol ? orbitalName(sol.names, k - 1, sol.nocc) : String(k); }   // lab/names.js: '1b1 · HOMO' (a dial's text takes the plain form)
   /* ── the rows ─────────────────────────────────────────────────────────────────────────────────── */
   /* THE SECTION HEADER IS THE PAGE TURNER (0.4.0 S4b · PLAN F5, the expansion seat): ‹ SECTION › above the dropdown, which then

@@ -72,8 +72,8 @@ lands: five lines from `latex-state.js` `moleculeHead` (formula and name; RHF/ba
 where the record has none; the HOMO's name and the HOMO–LUMO gap; 0.5.4 P4's molecule-level STATUS, `lab/status.js` `head`: the
 STATE word, the agreement with PySCF's energy and, on the 36, "geometry computed, not measured"), every number the record's `stem` or the live solve's through
 `stemOf`, the composition `tools/orbital-library.mjs` writes into every stem — never the blurb, never CURATED_IE
-(`tests/molecule-head.test.mjs`). It is held (`announce(md, 0)`) until Escape, a press on the picture after 2.5 s, or the next
-pick, and a restore, an undo, a project, link or demo open never shows it (`__LW.head.shown`;
+(`tests/molecule-head.test.mjs`). It is held (`announce(md, 0)`) until Escape, a press on the picture after 2.5 s, the next
+pick, HYDROGEN (chem `setOn(false)`, so NEW and a hydrogen project or demo too) or another solve's landing (046 R2: THE HEAD LEAVES WITH ITS MOLECULE; a lane's ORBITAL step speaks only under MOLECULES), and a restore, an undo, a project, link or demo open never shows it (`__LW.head.shown`;
 `tests/molecule-head.browser-test.mjs`). HOLD (I,
 the kit's `infoActions` row; `lab/key-table.js` carries a row's `up`) holds the words still while the key is down. Its second
 row governs the ATOM LABELS (PREFERENCE `atomLabels` / `atomLabelsSize`, on by default, split from the formula's at 0.5.3 M9), λWAVES' own letters (R6-L; kit labels are D1b, Group II): each MOLECULES nucleus marked
