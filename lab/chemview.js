@@ -145,7 +145,7 @@ export function createChem(host, api) {
   const secItems = () => [...['ATOMS', ...SECTIONS].map((id) => ({ id, label: id })), ...vPages.map((p) => ({ id: p.id, label: p.label }))];
   const secStep = stepper({ aria: 'Library section', items: secItems(), value: page, cls: 'mol-step', onChange: (id) => { page = id; fillSel(); if (id === 'ATOMS') setShelf(true); } });
   const impIn = el('input', ''); impIn.type = 'file'; impIn.accept = '.fchk,.fch'; impIn.hidden = true;
-  const impB = trig({ label: 'FILE', title: 'Open a .fchk wavefunction (or drop one here)', onFire: () => impIn.click() });
+  const impB = trig({ label: 'FILE', title: 'Open a .fchk wavefunction (or drop one here)', onFire: () => impIn.click() }); impB.root.dataset.keyAction = 'chem.import';
   const readImport = (f) => { if (f.size > 32 * 2 ** 20) { status(`Import refused: ${f.name} is larger than 32 MiB`, 'warn'); return; } f.text().then((t) => openWavefunction(t, f.name), (e) => status(`Could not read ${f.name}: ${String(e && e.message || e)}`, 'warn')); };
   impIn.addEventListener('change', () => { const f = impIn.files && impIn.files[0]; impIn.value = ''; if (f) readImport(f); });
   host.addEventListener('dragover', (e) => { if (e.dataTransfer && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
@@ -692,8 +692,9 @@ export function createChem(host, api) {
       preset = key; basis = r.basis || 'imported'; methodsVol(); paintBasis(); fillSel(); mSeg.set(key);
       const fill = () => { r.key = key; r.seq = seq; r.note = `${imp.format} imported (${imp.nMO} MOs, max|CᵀSC−I| = ${imp.orthonormality.toExponential(1)})`;
         r.identity = MS ? MS.identityOf({ atoms: r.atoms, basisHash: r.hash, charge: r.charge, multiplicity: r.multiplicity || 1, model: r.model || imp.methodName }) : null; land(r); };
-      if (api.derived) api.derived(fill); else fill();
+      if (hand || !api.derived) fill(); else api.derived(fill);   // a hand's import is a hand's edit: its own history row and the unsaved mark
       if (turnOn && !on) setOn(true);
+      if (hand && api.edited) api.edited('FILE · MOLECULES');
       if (hand && api.hand) api.hand(preset);
       return r;
     } catch (e) { if (seq === solveSeq) status('Could not import: ' + String(e && e.message || e), 'warn'); return null; }
@@ -837,7 +838,7 @@ export function createChem(host, api) {
   /* 0.7.1 · AN OPEN SHELL STANDS THE CLOSED-SHELL ROADS DOWN: KICK, RUN, FLOW, PULSE, TDA and VIBRATE take the kit's disabled look and say why (the worker refuses them too); 0.7.3: so does RKS LDA, each with its sentence */
   const OPEN = 'open shell (UHF): the real-time run, TDA, the drive and the register are closed-shell roads in this cut', openNote = el('div', 'note', more); openNote.hidden = true; more.insertBefore(openNote, r2);
   let stood = '';                                                         // a closed shell never touches a control's help
-  const IMP = 'IMPORTED WAVEFUNCTION · no two-electron integrals in file: KICK, RUN, TDA, the drive and VIBRATE stand down', IMP_HINT = 'stands down: imported file has no 2e integrals';
+  const IMP = 'IMPORTED FILE · a file holds no two-electron integrals, so KICK, PULSE, RUN, FLOW, TDA, VIBRATE and STATES stand down · the file is not saved with the project', IMP_HINT = 'stands down: the imported file has no 2e integrals';
   const frontier = () => !!(sol && sol.cols && !sol.D);   // 034 F2c
   function standDown() { const o = sol.imported ? IMP : sol.volume ? VOL : frontier() ? FRONT : !sol.model ? '' : uhf() ? OPEN : 'RKS LDA: the real-time run, TDA, the drive, the register and VIBRATE stand down — their operators are RHF\'s'; if (o === stood) return; stood = o; openNote.hidden = !o; openNote.textContent = o; if (o) { setRun(false); if (flowOn) setFlow(false); if (vibOn) setVib(false); }
     for (const b of [kickT.root, runSw.root, flowSw.root, tdaSw.root, vibSw.root, ...pSeg.root.querySelectorAll('button')]) { b.dataset.help0 ??= b.dataset.help || b.title || ''; b.disabled = !!o; b.title = b.dataset.help = !o ? b.dataset.help0 : sol.imported ? IMP_HINT : sol.volume ? VOL : frontier() ? FRONT_HINT : uhf() ? OPEN : b === tdaSw.root ? LDA_TDA : b === vibSw.root ? LDA_VIB : LDA_RT; } }
@@ -1514,7 +1515,7 @@ export function createChem(host, api) {
     get on() { return on; }, setOn, get half() { return sol && Number.isFinite(sol.half) ? sol.half : 10.3; },
     /** what the worker needs to find this solution again — the STATES register asks it for the canonical ladder */
     setFlow, get flowOn() { return flowOn; }, get flowEpoch() { return flowEpoch; }, flowSource() { return flowOn && rt ? flow : null; }, get said() { return said; },   // 044 RD: no run, no source — a still molecule's j = 0, and the rack seeds once per source, so a zero seed before KICK kept the tracers away for good
-    query() { return sol && !uhf() ? { atoms: chemAtoms(preset), basis, charge: chemCharge(preset), ...(lda() ? { model: 'lda' } : {}) } : null; },   // 0.7.1: an open shell has no ladder to ask for; 0.7.3: an LDA one is asked so, and refused with its sentence
+    query() { return sol && !uhf() && !impRef ? { atoms: chemAtoms(preset), basis, charge: chemCharge(preset), ...(lda() ? { model: 'lda' } : {}) } : null; },   // 0.7.1: an open shell has no ladder to ask for; 0.7.3: an LDA one is asked so, and refused with its sentence; an imported file is never re-solved
     /** the names an export carries (0.4.0 S1): the group and configuration, and the ORBITAL on the field when VIEW is one */
     exportNames() {
       if (!sol || !sol.names) return null;

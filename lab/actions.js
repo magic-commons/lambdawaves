@@ -217,6 +217,7 @@ export function createActions(app) {
     { id: 'chem.on', group: CA, short: 'molecules on', label: 'MOLECULES', hint: 'MOLECULES, on or off', kind: 'toggle', get: () => !!(chem() && chem().on), run: () => { const c = chem(); if (c) c.setOn(!c.on); }, surface: true },
     { id: 'chem.vibrate', group: CA, short: 'vibrate', label: 'VIBRATE', hint: 'MOLECULES › VIBRATE', kind: 'toggle', get: () => !!(chem() && chem().vibLine && chem().vibLine()), run: () => { const c = chem(); if (c && c.on) return c.vibrate({ on: !c.vibLine() }); }, surface: true },
     { id: 'chem.breathe', group: CA, short: 'breathe', label: 'BREATHE', hint: 'MOLECULES › BREATHE', run: () => { const c = chem(); if (c && c.on) return c.vibrate({ on: true, breathe: true }); }, surface: true },
+    { id: 'chem.import', group: CA, short: 'import file', label: 'MOLECULES › FILE', hint: 'Open a .fchk wavefunction file', run: () => press('chem.import'), gesture: true, surface: true, undo: 'none' },
     ...[['chem.kick', 'MOLECULES › KICK'], ['ab.storeA', 'SPECTRUM › STORE A'], ['ab.storeB', 'SPECTRUM › STORE B'], ['eq.sound', 'EQUALIZER › SOUND'], ['gas.launch', 'SPECTRUM › LAUNCH'], ['gas.bounce', 'SPECTRUM › BOUNCE'], ['vortex.jump', 'VORTEX › JUMP TO EVENT']]
       .map(([id, label]) => ({ id, group: CA, short: label.split(' › ')[1].toLowerCase(), label, run: () => press(id), surface: true })),   // the act lives in its card: the row presses the card's tagged control
     ...[['particles', 'VORTEX › PARTICLES', 'pOn'], ['ab.on', 'SPECTRUM › TRANSITION', 'abSw'], ['vortex.locate', 'VORTEX › LOCATE', 'vorOn']].map(([id, label, h]) =>
@@ -240,7 +241,7 @@ export function createActions(app) {
     'knob.reset': 'reload', 'control.reset': 'reload', 'keys.reset': 'reload', 'knob.route': 'modulation', 'control.learn': 'mapping', 'picker.open': 'molecule', 'picker.isomers': 'bonds', 'picker.keep': 'download', 'picker.look': 'eye',
     'esp.side': 'sideRight', 'spectrum.solo': 'solo', 'film.picture': 'gallery', 'film.record': 'record', 'view.badges': 'badge', 'view.hints': 'tip', 'settings.playLock': 'clock', modArm: 'power', modBar: 'lock',
     'csb.search': 'search', 'csb.expand': 'expand', 'csb.rate.up': 'chevronUp', 'csb.rate.down': 'chevronDown', 'csb.tempo.up': 'chevronUp', 'csb.tempo.down': 'chevronDown',
-    'chem.on': 'molecule', 'chem.vibrate': 'molecule', 'chem.breathe': 'molecule', 'chem.kick': 'molecule' };
+    'chem.on': 'molecule', 'chem.vibrate': 'molecule', 'chem.breathe': 'molecule', 'chem.kick': 'molecule', 'chem.import': 'upload' };
   const rows = [], byId = new Map(), subs = new Set(), added = new Set();
   const add = (list) => { const out = []; for (const r of [].concat(list)) if (r && r.id && !byId.has(r.id)) { const row = { group: WD, kind: 'fire', undo: 'row', ...(PIC[r.id] ? { icon: PIC[r.id] } : {}), ...r }; rows.push(row); byId.set(row.id, row); out.push(row); } if (out.length) for (const f of added) f(out); return out; };
   add(ROWS);

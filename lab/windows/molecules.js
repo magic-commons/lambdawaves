@@ -118,6 +118,7 @@ export function createMolecules(app) {
        model is playing and which observable the field shows.  See molecular-session.js. */
     session: app.state.molSession,
     derived,   // S4 · a solve's derived defaults join the row that asked for it (and 027 D1: the clean mark)
+    edited: (name) => { if (app.state.history) app.state.history.note(name); },   // a hand's edit that lands later than its press (FILE's import): its named row
     now: () => clock.t, clock, fps: () => app.ctl.stats.fps,   // 0.7.0 V1 VIBRATE: the flash law reads RATE and the fps; BREATHE sets RATE (the knob's road) and plays
     breathe(r) { ui.rateKnob.set(r); if (!app.ctl.modHand('transport.rate', r)) clock.setRate(r); clock.play(performance.now() / 1000); schedule(TIER.EVOLVE); } });
   /* 0.5.1 D2 · THE MOLECULE'S HEAD (R6-G): a HAND pick shows its head (latex-state.js moleculeHead: every number the record's stem or
