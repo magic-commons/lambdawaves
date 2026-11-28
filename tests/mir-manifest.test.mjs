@@ -16,6 +16,9 @@ const ACCEPTED = {
      1.6.0-alpha.1…96 (74–79 unused) over the whole 1.5 line, adopted with `--line 1.6`.  The rows of every alpha adoption before it left with the cut
      (git holds them); the last cut stays beside this one.  A new door continues from 1.6.1-alpha.1 and pins its row here. */
   '1.6.0': '195704dd916406685e09553814ebd51809a62d1bbc864708361ea4897b6b06b0',
+  /* 046 K · MIR 1.6.1-alpha.1 THE TILE'S HOLD LETS GO (kit-046 @ ecbb8f0, from the 1.6.0 cut 85b216d): FOLDERS' folder and project tiles keep their
+     long-press off() in tileLife, so a repaint frees holdTap's three window listeners and the library they held (046 P's soak) */
+  '1.6.1-alpha.1': '129256227e8c496d8be0d491a2a7060d13945634452594383196aa56e3aa47f5',
   /* 032 · the 1.5.6 cut of 2026-11-01 (kit cdf20ae, tag v1.5.6): 032's eight doors over 1.5.5's twenty */
   '1.5.6': 'de0ac92dda7ab61901efb41c0e6aa4a81b972e60398d769c2ff780b3a344a6c3',
 };

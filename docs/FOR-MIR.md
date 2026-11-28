@@ -117,3 +117,6 @@ in git before this commit and in the kit's CHANGELOG.
 
 ## A note for the kit
 - λWAVES no longer uses the kit `shell/shell.css`'s `#notebook` species (its glass, phone, SOLID and dark rules): the NOTEBOOK is `createWindow({ id: 'notebook', chrome: 'close' })` in #floats. The kit may keep the species for its other apps; nothing here reads it. (044 AN, L102)
+
+## 046 (2026-11-28, THE RIBBON — the door 1.6.1-alpha.1 on `kit-046` from the 1.6.0 cut 85b216d)
+- **BUILT 1.6.1-alpha.1 · THE TILE'S HOLD LETS GO** (046 K, from 046 P's 30-minute soak of the packaged app; @ ecbb8f0): `folders/gallery.js` pushes the folder tiles' and the project tiles' `wireLongPress` (= `onContext` → `holdTap`) `off()` into `tileLife`, so each repaint (save, open, NEW, a demo) frees the three window listeners `holdTap` stood and the library their closures held; the kit's sweep found no other dropped `off()` of this kind. λWAVES: nothing app-side.

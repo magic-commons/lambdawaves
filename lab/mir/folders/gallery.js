@@ -667,7 +667,7 @@ export function buildGallery(panel, opts) {
       ink(filesLine, FOLDER_GLYPH, 12);
       mk('span', null, filesLine, String(files.count(path, true)));
       shot.addEventListener('click', () => go(path));
-      wireLongPress(shot, () => folderMenu(path));
+      tileLife.push(wireLongPress(shot, () => folderMenu(path)));   // 1.6.1-alpha.1: its hold's window listeners leave with the tile (they kept every repaint's library)
     }
     for (let i = kidsShown.length; i < seats; i++) { const seat = mk('div', 'sv-folder sv-folder-seat', folderRow); seat.setAttribute('aria-hidden', 'true'); ink(mk('span', 'sv-folder-glyph', mk('span', 'sv-folder-shot', seat)), 'saveFolder', 20); }
 
@@ -703,7 +703,7 @@ export function buildGallery(panel, opts) {
         if (Date.now() - lastDrop < 400) return;                   // the click a carry's release makes is not a tap
         if (S.selected === e.id) openEntry(e.id); else selectCard(e.id);
       });
-      wireLongPress(shot, (x, y) => itemMenu(e, x, y));
+      tileLife.push(wireLongPress(shot, (x, y) => itemMenu(e, x, y)));
       const meta = mk('div', 'sv-meta' + (o.captions ? ' sv-cap' : ''), card);   // 1.5.7-alpha.22: `captions` — the name beneath the picture at rest
       const name = mk('div', 'sv-name', meta, e.name);
       name.title = e.name + ' · ' + fmtBytes(e.bytes);
