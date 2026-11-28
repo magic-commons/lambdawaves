@@ -1,9 +1,8 @@
-// tests/wavefunction-import.test.mjs — .fchk & .mwfn wavefunction importer proof (Lamb of Waves 1.1)
+// tests/wavefunction-import.test.mjs — the .fchk importer against PySCF's files and against this tree's own solves
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { moleculeRHF, registerRecord } from '../lab/rhf-molecule.js';
 import { moleculeAtoms } from '../lab/molecules.js';
-import { ANGSTROM, ELEMENT } from '../lab/md.js';
 import { eigSym } from '../lab/h2ci.js';
 import { evaluator, shellsFromField } from '../lab/molecular-field.js';
 import { createFlow } from '../lab/molecular-flow.js';
@@ -149,32 +148,26 @@ console.log('PASS .fchk 5D spherical d (N₂ / 6-31+G*): 36 MOs → 38 Cartesian
 }
 console.log('PASS .fchk open-shell UHF (stretched H₂): Ds spin density and ⟨S²⟩ reproduced to 1e-7');
 
-/* 4 · Multiwfn .mwfn with fractional natural-orbital occupations (correlated CASSCF/NO H₂ in STO-3G) */
+/* 4 · PySCF's own files (tools/oracles/mkfchk.py): water 6-31G* with pure d, and UHF OH; the numbers are PySCF's, not this importer's writer */
 {
-  const atoms = moleculeAtoms('H2'), sol = moleculeRHF({ atoms, basis: 'sto-3g', charge: 0, record: sto3g });
-  const df = (n) => (n <= 0 ? 1 : n * df(n - 2)), p0 = (al) => (2 * al / Math.PI) ** 0.75;
-  const exps = [], coefs = [];
-  for (const sh of sol.basis.shells) { exps.push(...sh.exps); coefs.push(...sh.exps.map((al, p) => sh.bfs[0].d[p] / p0(al))); }
-  void df;
-  const mwfn = [
-    'Wfntype= 3', 'Title= H2 Natural Orbitals', 'Charge= 0', 'Naelec= 1', 'Nbelec= 1', `E_tot= -1.13728383`,
-    'Ncenter= 2', '$Centers',
-    ...atoms.map((a, i) => `${i + 1} ${ELEMENT[a.Z]} ${a.Z} ${a.Z}.0 ${(a.x / ANGSTROM).toFixed(10)} ${(a.y / ANGSTROM).toFixed(10)} ${(a.z / ANGSTROM).toFixed(10)}`),
-    'Nbasis= 2', 'Nindbasis= 2', `Nprims= ${exps.length}`, 'Nshell= 2',
-    '$Shell types', '0 0', '$Shell centers', '1 2', '$Shell contraction degrees', '3 3',
-    '$Primitive exponents', exps.join(' '), '$Contraction coefficients', coefs.join(' '),
-    '$Orbitals',
-    'Sym= SG', `Ene= ${sol.orbitalEnergies[0]}`, 'Spin= Alpha&Beta', 'Occ= 1.97450000', '$Coe', `${sol.C[0]} ${sol.C[2]}`,
-    'Sym= SU', `Ene= ${sol.orbitalEnergies[1]}`, 'Spin= Alpha&Beta', 'Occ= 0.02550000', '$Coe', `${sol.C[1]} ${sol.C[3]}`,
-  ].join('\n');
-  const imp = chemImport({ text: mwfn, name: 'h2-casscf.mwfn' });
-  assert.equal(imp.imported.format, 'MWFN');
-  assert.equal(imp.imported.fractional, true, 'fractional natural occupations detected');
-  assert.ok(imp.imported.orthonormality < 1e-8 && Math.abs(imp.electrons - 2) < 1e-7);
-  assert.equal(imp.symmetry.group, 'Dinfh');
-  assert.equal(imp.names.mos[0].label, '1σg'); assert.equal(imp.names.mos[1].label, '1σu');
+  const dir = new URL('./fixtures/fchk/', import.meta.url);
+  for (const [f, group] of [['h2o-631gs-5d.fchk', 'C2v'], ['oh-uhf-5d.fchk', 'Cinfv']]) {
+    const ref = JSON.parse(readFileSync(new URL(f + '.json', dir), 'utf8'));
+    const imp = chemImport({ text: readFileSync(new URL(f, dir), 'utf8'), name: f });
+    assert.ok(imp.imported.orthonormality < 1e-7, `${f}: max|CᵀSC − I| = ${imp.imported.orthonormality}`);
+    assert.ok(Math.abs(imp.electrons - ref.N) < 1e-7, `${f}: Tr(DS) = ${imp.electrons}, PySCF ${ref.N}`);
+    assert.ok(Math.abs(imp.energy - ref.E) < 1e-9, `${f}: E = ${imp.energy}, PySCF ${ref.E}`);
+    for (let q = 0; q < 3; q++) assert.ok(Math.abs(imp.dipole[q] - ref.dipole[q]) < 1e-6, `${f}: dipole[${q}] = ${imp.dipole[q]}, PySCF ${ref.dipole[q]}`);
+    if (imp.model === 'UHF') assert.ok(Math.abs(imp.s2 - ref.s2) < 1e-6, `${f}: ⟨S²⟩ = ${imp.s2}, PySCF ${ref.s2}`);
+    assert.equal(imp.symmetry.group, group);
+    const ev = evaluator(shellsFromField(imp.shells)), top = Math.max(...ref.rho), stop = Math.max(...ref.spin.map(Math.abs));
+    let er = 0, es = 0;
+    ref.pts.forEach((p, k) => { er = Math.max(er, Math.abs(ev.density(imp.D, p) - ref.rho[k])); if (imp.Ds) es = Math.max(es, Math.abs(ev.density(imp.Ds, p) - ref.spin[k])); });
+    assert.ok(er / top < 1e-6, `${f}: ρ on PySCF's 400 points, max error ${(er / top).toExponential(1)} of the largest`);
+    if (imp.Ds) assert.ok(es / stop < 1e-6, `${f}: spin density on PySCF's 400 points, max error ${(es / stop).toExponential(1)} of the largest`);
+  }
 }
-console.log('PASS .mwfn natural orbitals (fractional Occ = 1.9745 / 0.0255): CᵀSC = I, Tr(DS) = 2, D∞h 1σg / 1σu');
+console.log('PASS PySCF fixtures (water 6-31G* pure d, UHF OH): CᵀSC = I, Tr(DS) = N, E, μ, ⟨S²⟩ and ρ on 400 points agree with PySCF');
 
 /* 5 · Refusal gates: corrupted CᵀSC ≠ I and f-shell (l = 3) are cleanly refused */
 {
@@ -183,6 +176,18 @@ console.log('PASS .mwfn natural orbitals (fractional Occ = 1.9745 / 0.0255): C�
   assert.throws(() => chemImport({ text: badC, name: 'bad.fchk' }), /orthonormality gate failed/, 'corrupted MO matrix refused');
   const fShell = toFchk('f-shell', sol, atoms, { basisName: 'STO-3G' }).replace(/Shell types[\s\S]*?\n\s*0/, (m) => m.replace(/0$/, '3'));
   assert.throws(() => chemImport({ text: fShell, name: 'fshell.fchk' }), /f\/g shells/, 'f-shell refused with explicit message');
+  const sto = toFchk('Water', moleculeRHF({ atoms: moleculeAtoms('H2O'), basis: 'sto-3g', charge: 0, record: sto3g }), moleculeAtoms('H2O'), { basisName: 'STO-3G' });
+  const nanC = sto.replace(/(Alpha MO coefficients[^\n]*\n\s*)\S+/, '$1NaN');
+  assert.throws(() => chemImport({ text: nanC, name: 'nan.fchk' }), /orthonormality gate failed/, 'a NaN coefficient is refused');
+  const nanZ = sto.replace(/(Atomic numbers[^\n]*\n\s*)\S+/, '$1X');
+  assert.throws(() => chemImport({ text: nanZ, name: 'nanz.fchk' }), /outside H–Kr/, 'a Z that is not a number is refused');
+  const many = sto.replace(/Shell types(\s+I\s+N=\s*)\d+[\s\S]*?(?=Number of primitives)/, (m, n) => fchkArr('Shell types', 'I', Array(1000).fill(2)) + '\n')
+    .replace(/Number of primitives per shell[\s\S]*?(?=Shell to atom map)/, fchkArr('Number of primitives per shell', 'I', Array(1000).fill(1)) + '\n')
+    .replace(/Shell to atom map[\s\S]*?(?=Primitive exponents)/, fchkArr('Shell to atom map', 'I', Array(1000).fill(1)) + '\n')
+    .replace(/Primitive exponents[\s\S]*?(?=Alpha Orbital Energies)/, fchkArr('Primitive exponents', 'R', Array(1000).fill(0.8)) + '\n' + fchkArr('Contraction coefficients', 'R', Array(1000).fill(1)) + '\n');
+  assert.throws(() => chemImport({ text: many, name: 'many.fchk' }), /more than the 256 the field draws/, '1000 d shells are refused before any matrix is built');
+  const neg = sto.replace(/(Number of alpha electrons\s+I\s+)\d+/, '$1-5');
+  assert.throws(() => chemImport({ text: neg, name: 'neg.fchk' }), /not whole and positive/, 'a negative electron count is refused');
   assert.equal(chemSolverCalls(), calls0, 'refusals also run zero solverCalls');
 }
-console.log('PASS refusal gates: corrupted CᵀSC ≠ I and l = 3 f-shells refused cleanly');
+console.log('PASS refusal gates: corrupted CᵀSC ≠ I, l = 3 f-shells, a NaN coefficient, a Z that is not a number, 1000 d shells and a negative count refused cleanly');

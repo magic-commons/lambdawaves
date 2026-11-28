@@ -306,7 +306,7 @@ export function chemOpen(m = {}) {
   if (!(r.caps && r.caps.tdhf)) recordOnlyIds.set(chemSol.key, r.id);     // S4a-VERIFY B1
   return { ...chemGround({ atoms, basis: R.basis, charge: R.charge }), record: chemSol.record, ...(r.caps.rpa ? {} : { roots: [], tda: [] }) };   // S4c: a frontier record answers whole — it has no spectrum to wait for
 }
-/** chem.import — external .fchk / .mwfn wavefunction (Lamb of Waves 1.1): CᵀSC = I and Tr(DS) = N_e certified, auto point-group symmetry & orbital naming, zero solverCalls */
+/** chem.import — a .fchk file checked (CᵀSC = I, Tr(DS) = N), its point group detected and its orbitals named; no solver call */
 export function chemImport(m = {}) {
   const t0 = performance.now();
   let W; try { W = parseWavefunction(m.text, m.name || 'imported.fchk'); } catch (e) { if (e instanceof WavefunctionRefused) throw new Refused(e.message); throw e; }

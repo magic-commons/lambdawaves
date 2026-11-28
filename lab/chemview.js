@@ -144,11 +144,12 @@ export function createChem(host, api) {
   const vKey = (id) => { const i = typeof id === 'string' ? id.indexOf(':') : -1; return i > 0 ? { volume: id.slice(0, i), id: id.slice(i + 1) } : null; };   // a catalogue id never holds ':'
   const secItems = () => [...['ATOMS', ...SECTIONS].map((id) => ({ id, label: id })), ...vPages.map((p) => ({ id: p.id, label: p.label }))];
   const secStep = stepper({ aria: 'Library section', items: secItems(), value: page, cls: 'mol-step', onChange: (id) => { page = id; fillSel(); if (id === 'ATOMS') setShelf(true); } });
-  const impIn = el('input', ''); impIn.type = 'file'; impIn.accept = '.fchk,.fch,.mwfn'; impIn.hidden = true;
-  const impB = trig({ label: 'FILE', title: 'Open a .fchk or .mwfn wavefunction (or drop here)', onFire: () => impIn.click() });
-  impIn.addEventListener('change', () => { const f = impIn.files && impIn.files[0]; impIn.value = ''; if (f) f.text().then((t) => openWavefunction(t, f.name)); });
+  const impIn = el('input', ''); impIn.type = 'file'; impIn.accept = '.fchk,.fch'; impIn.hidden = true;
+  const impB = trig({ label: 'FILE', title: 'Open a .fchk wavefunction (or drop one here)', onFire: () => impIn.click() });
+  const readImport = (f) => { if (f.size > 32 * 2 ** 20) { status(`Import refused: ${f.name} is larger than 32 MiB`, 'warn'); return; } f.text().then((t) => openWavefunction(t, f.name), (e) => status(`Could not read ${f.name}: ${String(e && e.message || e)}`, 'warn')); };
+  impIn.addEventListener('change', () => { const f = impIn.files && impIn.files[0]; impIn.value = ''; if (f) readImport(f); });
   host.addEventListener('dragover', (e) => { if (e.dataTransfer && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
-  host.addEventListener('drop', (e) => { const f = e.dataTransfer && [...(e.dataTransfer.files || [])].find((x) => /\.(fchk?|mwfn)$/i.test(x.name)); if (f) { e.preventDefault(); f.text().then((t) => openWavefunction(t, f.name)); } });
+  host.addEventListener('drop', (e) => { const f = e.dataTransfer && [...(e.dataTransfer.files || [])].find((x) => /\.fchk?$/i.test(x.name)); if (f) { e.preventDefault(); readImport(f); } });
   rH.append(secStep.root, impB.root, impIn);
   const onSw = sw({ label: 'ON', value: false, title: 'Give the field to this molecule', onChange: (v) => { setOn(v); if (v && api.hand) api.hand(preset); } });   // 0.5.1 D2: ON with a molecule chosen is a hand pick
   rTop.appendChild(onSw.root);
@@ -674,7 +675,7 @@ export function createChem(host, api) {
     pending = { key, p: task };
     return task;
   }
-  /** Lamb of Waves 1.1 · IMPORTED WAVEFUNCTION (.fchk / .mwfn): certified by CᵀSC = I and Tr(DS) = N_e in the worker, zero solverCalls */
+  /** an imported .fchk wavefunction: checked in the worker (CᵀSC = I, Tr(DS) = N), no solver call */
   async function openWavefunction(text, name = 'imported.fchk', { hand = true, on: turnOn = true } = {}) {
     if (hand) { pivotHand = true; if (api.wake) api.wake(); }
     setRun(false); rt = null; spec = null; fit = null; fitErr = null; selected = null; if (vibOn) setVib(false);
