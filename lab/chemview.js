@@ -388,6 +388,7 @@ export function createChem(host, api) {
   /** a press on the ladder: a volume molecule opens that rung; a catalogue molecule solves live where the law allows, else opens it from the volume that holds it */
   function pressBasis(v) {
     if (!BASIS_LABEL[v]) return Promise.resolve(null);
+    if (impRef) { bSeg.set(basis); return Promise.resolve(null); }
     const P = volRef ? null : PRESET_BY_ID.get(preset), h = P && holds.get(P.id);
     if (volRef ? volRef.rungs.includes(v) : v === 'sto-3g' || (v === '6-31+g-star' && liveOk(P).ok)) { basis = v; return solve(preset); }
     if (h && h.rungs.includes(v)) return openVolume(h.volume, h.id, v);
@@ -1365,7 +1366,7 @@ export function createChem(host, api) {
   function update(t) { if (!on) return; pump(); if (view === 'esp') espPump(); if (vibFr && sol) vibPose(t); }
   /* 0.7.0 V1 · VIBRATE: on/off, the mode, the amplitude (× Q₀); the record decoded once a molecule; ONE chem.vib.frames in flight, the newest asked next */
   async function setVib(v, k = vibK, a = vibAmp) {
-    const row = !volRef && PRESET_BY_ID.get(preset).vibrate, was = vibOn; vibK = k | 0; vibAmp = Math.min(4, Math.max(0, +a || 0));
+    const row = !volRef && !impRef && PRESET_BY_ID.get(preset).vibrate, was = vibOn; vibK = k | 0; vibAmp = Math.min(4, Math.max(0, +a || 0));
     vibOn = !!(v && row && sol && sol.D && basis === 'sto-3g' && !sol.model); vibSw.set(vibOn); if (v && !vibOn && sol && (sol.model || sol.volume)) { status(sol.volume ? VOL : uhf() ? OPEN : LDA_VIB, 'warn'); return false; }
     if (!vibOn) { vibFr = vibD = vibAt = null; vibJ = -1; if (was && S() && sol && S().pose(model(), sol.shells)) { pushMatrix(); symmetryLine(sol.D, 'still'); } if (v) status(row ? 'VIBRATE plays the STO-3G record of a solved molecule' : 'no modes recorded for this molecule', 'warn'); vibSay(); tell(); return false; }
     setRun(false);
@@ -1392,7 +1393,7 @@ export function createChem(host, api) {
     vibD = vibFr.D.subarray(j * n * n, (j + 1) * n * n); if (S() && S().pose(model(), vibSh)) pushMatrix(); if (symDue()) symmetryLine(vibD, 'VIBRATE', null, vibAt, vibSh); vibSay(held);
   }
   function vibSay(held = vibOn && vib && flash()) {
-    const row = !volRef && PRESET_BY_ID.get(preset).vibrate, w = vibOn && vib ? vibW() : 0; rVib.classList.toggle('off', !row);
+    const row = !volRef && !impRef && PRESET_BY_ID.get(preset).vibrate, w = vibOn && vib ? vibW() : 0; rVib.classList.toggle('off', !row);
     roVib.set(!w ? (row ? '—' : volRef ? VOL : 'no modes recorded for this molecule') : `${vib.name[vibK]} ${Math.round(vib.omega[vibK])} cm⁻¹ · ${vib.irrep[vibK]} · ${vibAmp.toFixed(1)} Q₀ = ${(vibAmp * vib.q0[vibK]).toFixed(3)} bohr · T ${Math.round(2 * Math.PI / w)} a.u. · `
       + (held ? `held: ${held.alias.toFixed(1)} Hz at this RATE, above ${FLASH_HZ} a second — RATE ≤ ${Math.floor(2 * Math.PI * FLASH_HZ / w)} breathes` : `${(w * api.clock.rate / (2 * Math.PI)).toFixed(1)} Hz on screen`) + (vibAmp > 2 ? ' · not harmonic here' : ''));
   }
