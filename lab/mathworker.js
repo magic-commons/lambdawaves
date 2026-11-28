@@ -624,7 +624,7 @@ function chemEsp({ N = 64, half, shells, D, atoms }) {
 }
 /** chem.vib.frames (0.7.0 V1 THE MODES) { vib, k, amp, K = 32 } — K phase samples of one normal mode of the solve this worker holds (vib: library.js
     decodeVibrate): Q_j = amp·q0ₖ·cos 2πj/K, the nuclei at R₀ + Q·Lₖ, D(Q) = FIVE McWEENY STEPS on D₀ + Q·D₁ₖ against the exact S(Q) — D is the RHF density
-    with Tr(DS) = N, so D/2 is the idempotent one and each step is 3/2·DSD − 1/2·DSDSD (converged to f64 roundoff across ±4Q₀) — and μ(Q) = Σ Z R − Tr(D M(Q)).  D₁ₖ is dD/dQ in the MOVING AO
+    with Tr(DS) = N, so D/2 is the idempotent one and each step is 3/2·DSD − 1/2·DSDSD; the frames are stored as f32, Tr(DS) within 1e-6 of N — and μ(Q) = Σ Z R − Tr(D M(Q)).  D₁ₖ is dD/dQ in the MOVING AO
     basis, so `shells` stays null: the frame thread moves its own shells' centres.  An unsolved key is a refusal. */
 export function chemVibFrames({ vib, k = 0, amp = 1, K = 32, atoms, basis, charge }) {
   if (atoms) ensureSolve({ atoms, basis, charge });   // the card's RHF molecule, again if a Δ LDA−RHF partner took the one solve slot

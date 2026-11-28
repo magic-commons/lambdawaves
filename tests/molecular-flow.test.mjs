@@ -141,7 +141,7 @@ for (const [N, bound] of [[32, 0.045], [48, 0.02]]) {
   console.log(`PASS BALANCED on the breathing Gaussian at ${N}³: ρ-weighted ∇φ error ${(100 * E).toFixed(2)} % (face fluxes; Round 2 measured 1.75 % at 48³), PCG ${B.iterations} iterations to ${B.residual.toExponential(1)}.`);
 }
 
-/* ── §7 · C_K vs C_H ledger & f32 D floor: unremoved cρ surfaced when nonzero; f32 rounding raises the floor ──────── */
+/* ── §7 · C_K vs C_H ledger: unremoved cρ surfaced when nonzero; f32 rounding of D is relative, so the floor stays 1e-7 ──────── */
 {
   const N = 12, N3 = N ** 3, rho = new Float64Array(N3).fill(1e-3), src = new Float64Array(N3).fill(2e-4);
   const B = balance({ N, half: 3, rho, src });
@@ -151,7 +151,12 @@ for (const [N, bound] of [[32, 0.045], [48, 0.02]]) {
   await new Promise((r) => fw.pump(3, () => g.D, r));
   const [val, sub, , gateSub] = fw.said();
   assert(val === '50.0%' && sub.includes('grid divergence projected') && sub.includes('unremoved cρ 25.0%') && !sub.includes('continuity closed'), sub);
-  const dF = Math.hypot(...g.D); fw.setFloor(2 ** -25 * dF, 'f32 D');
-  assert(fw.floor > 1e-6 && fw.said()[3].includes('f32 D'), `f32 D floor ${fw.floor}, gateSub: ${gateSub}`);
-  console.log(`PASS FLOW ledger & floor: pure-monopole cShare = ${B.cShare.toFixed(3)}, said() reports "${sub}", and benzene f32 D raises floor to ${fw.floor.toExponential(2)}.`);
+  const f64 = createFlow(g.shells), f32 = createFlow(g.shells), zero = new Float64Array(n * n);
+  f64.set(g.D, zero); f32.set(Float64Array.from(Float32Array.from(g.D)), zero);
+  let worst = 0, lowest = Infinity;
+  for (let k = 0; k < 400; k++) { const p = [20 * rnd(), 20 * rnd(), 20 * rnd()], a = f64.at(...p).rho, b = f32.at(...p).rho; if (a > 1e-12) { worst = Math.max(worst, Math.abs(a - b) / a); lowest = Math.min(lowest, a); } }
+  assert(worst < 1e-6, `f32 D rounding is relative: ${worst} of ρ down to ρ = ${lowest}`);
+  fw.setFloor(0, 'f32 D');
+  assert(fw.floor === 1e-7 && fw.said()[3].includes('f32 D'), `f32 D floor ${fw.floor}, gateSub: ${gateSub}`);
+  console.log(`PASS FLOW ledger & floor: pure-monopole cShare = ${B.cShare.toFixed(3)}, said() reports "${sub}"; benzene's f32 D misses ρ by at most ${worst.toExponential(1)} of ρ (down to ρ = ${lowest.toExponential(0)}), so the floor stays 1e-7.`);
 }

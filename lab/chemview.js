@@ -1076,12 +1076,11 @@ export function createChem(host, api) {
     const n = sol.nAO;
     if (!flow || flow.n !== n || flowHash !== sol.hash) { flow = flowMod.createFlow(sol.shells, api.balance); flow.setSource(flowSrc); flowRe = new Float64Array(n * n); flowIm = new Float64Array(n * n); flowDot = new Float64Array(n * n); flowT = null; dotOK = false; flowHash = sol.hash; flowEpoch++; }
     const re = (rt && rt.D_re) || sol.D, im = rt && rt.D_im, t = rt ? rt.t : 0, dt = flowT === null ? 0 : t - flowT, F = rt && rt.F;
-    let d2 = 0;
-    for (let i = 0; i < n * n; i++) { if (dt > 0) flowDot[i] = (re[i] - flowRe[i]) / dt; flowRe[i] = re[i]; flowIm[i] = im ? -im[i] : 0; d2 += re[i] * re[i]; }
+    for (let i = 0; i < n * n; i++) { if (dt > 0) flowDot[i] = (re[i] - flowRe[i]) / dt; flowRe[i] = re[i]; flowIm[i] = im ? -im[i] : 0; }
     if (dt) dotOK = dt > 0; if (dt || flowT === null) flowT = t; flow.set(flowRe, flowIm);
     if (F) { flow.setFactors(F.w, F.re, F.im); if (!flowF.length || flowF[flowF.length - 1].t !== t) { flowF.push({ ...F, t }); if (flowF.length > 2) flowF.shift(); } } else flowF = [];
     const f32 = !F && re instanceof Float32Array;
-    flow.setFloor((f32 ? 2 ** -25 : 2 ** -53) * Math.sqrt(d2), F ? 'f64 factors' : f32 ? 'f32 D' : 'f64 D');   // max(1e-7, 10 × rounding scale of the D or factors read)
+    flow.setFloor(0, F ? 'f64 factors' : f32 ? 'f32 D' : 'f64 D');   // f32 rounding of D is a relative error (about 1e-7 of ρ at every decade), so it never raises the floor
     flow.time = t;                              // the run keeps its OWN clock: the tracers ride rt.t, not the transport's
     flow.pump(Number.isFinite(sol.half) ? sol.half : 10.3, () => (dotOK ? flowDot : null), paintFlow, planeOf);
     paintContinuity();
