@@ -13,7 +13,7 @@ export function createEqualizerCard(app) {
   const eq = app.state.eq = createEqualizer(), gEq = group(wEq.body, '');
   let viewMode = 'shells', fejerQ = 6, compPreset = 'eight', compN = 5, lastComp = null, dragging = false;
   const NPHI = 64, compSamples = Float64Array.from({ length: NPHI }, (_, j) => COMPOSE_PRESETS[0].fn(2 * Math.PI * j / NPHI));
-  const modeRow = el('div', 'row tight fit', gEq), eqHead = el('div', 'row tight eq-head', gEq), bohrHead = el('div', 'row tight fit', gEq), compHead = el('div', 'row tight fit', gEq);
+  const modeRow = el('div', 'row tight fit', gEq), eqHead = el('div', 'row tight eq-head', gEq), bohrHead = el('div', 'row tight fit', gEq), compHead = el('div', 'row tight fit eq-comp', gEq);
   bohrHead.hidden = compHead.hidden = true;
   const modeSeg = seg({ aria: 'Equalizer view', value: 'shells', options: [
     { id: 'shells', label: 'SHELLS', title: '7×7 shell coherence mixer' },
