@@ -1,7 +1,7 @@
 /* lab/shell/transport.js — §12 THE TRANSPORT STRIP (0.5.2 R3b; moved verbatim out of lab/rack.js boot()): λWAVES' own bar, THE PLAY's toggle, THE POWER
  * (setModArm stays a function declaration: the strip calls it before its line, U1) and the loop clock's lock.  createTransport(app) runs at §12's seat;
  * transport, togglePlay, setModArm and barLock are registered on app.sh for KEYS, SETTINGS, the loop and the facade; boot() destructures transport. */
-import { TIER } from '../tier.js'; import { el, knob, fader, readout, hint, ariaLabel, chip, section, meter, lamp, label } from '../mir/kit.js'; import { audioDevice } from '../eq-audio.js'; import { setGlyph, glyphEl } from '../mir/glyph.js'; import { barTempo } from '../mir/modulation/host.js'; import { createTransport as createBar, transportDock, CONTROL_SURFACE_LAYOUT } from '../mir/shell/transport.js'; import { infoPrefs } from './stage-words.js'; import { createCsbSearch } from '../csb-search.js'; import { createCsbFavs } from '../csb-favs.js';
+import { TIER } from '../tier.js'; import { el, knob, fader, readout, hint, ariaLabel, section, meter, lamp, label } from '../mir/kit.js'; import { audioDevice } from '../eq-audio.js'; import { setGlyph, glyphEl } from '../mir/glyph.js'; import { barTempo } from '../mir/modulation/host.js'; import { createTransport as createBar, transportDock, CONTROL_SURFACE_LAYOUT } from '../mir/shell/transport.js'; import { infoPrefs } from './stage-words.js'; import { createCsbSearch } from '../csb-search.js'; import { createCsbFavs } from '../csb-favs.js';
 import { getHamiltonian, getZ } from '../hamiltonian.js'; import { densityPeriod, densityPeriodExact, fmtPeriod, hydrogenShellPeriod, hydrogenShellBase } from '../period.js'; import { BASIS } from '../hydrogen.js'; import { aliasOf, FLASH_HZ } from '../flash-law.js';
 import { cssZoom } from '../mir/core/zoom.js'; import { notice } from '../mir/shell/notice.js'; import { adopt } from '../widgets.js'; import { STYLES as MOL_STYLES, STYLE_GLYPH } from '../widget-mol.js';
 export function createTransport(app) {
@@ -12,12 +12,10 @@ export function createTransport(app) {
   const transport = (() => {
     const T = dom.transport;
     /* iteration 014 A0 · THE KIT'S BAR (lab/mir/shell/transport.js createTransport): play, the MOD power, rewind, the dock chip, the modulation door, the
-       BPM pill and its tempo panel (MACROS | CLOCK) are the kit's parts; λWAVES' own nodes — ‹ ›, SCRUB, RATE, the t readout, REPEATS, ⟳ — are built here
+       BPM pill and its tempo panel (MACROS | CLOCK) are the kit's parts; λWAVES' own nodes — SCRUB, RATE, the t readout, REPEATS — are built here
        and handed in by name (036 W2: the unmounted t readout is gone — t is TIME's hint, keys.js).  THE PLAY is appPlay (the kit's play part toggles it); the power is setModArm; the docked seat is λWAVES' TRANSPORT card
        (rack-wiring.js, through the kit's transportDock).  The physics behind REPEATS stays below. */
     const btn = (cls, text, title, aria) => { const b = el('button', 'tbtn ' + cls, null, text); b.type = 'button'; b.title = title; b.setAttribute('aria-label', aria); return b; };
-    const sm = chip(btn('transport-step-back', '', 'step back  (←)', 'step back'), 'chevronLeft');   // 021 V2: the kit's chevrons, not ‹ ›
-    const sp = chip(btn('transport-step-forward', '', 'step forward  (→)', 'step forward'), 'chevronRight');
     ui.scrub = fader({ label: 'SCRUB  t / window', min: 0, max: 1, value: 0, fmt: (v) => (v * clock.window).toFixed(2) + ' a.u.',
       onInput: (v) => appPlay.seek(v * clock.window + laps() * clock.window, { trail: false }) });   // 021 R3: THE ONE SEEK (clock.js); R6: a drag keeps the trail, as before
     ui.rateKnob = knob({ label: 'RATE', min: 0.1, max: 3000, value: 4, log: true, fmt: (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' a.u./s', onInput: (v) => { if (app.state.stageText) app.state.stageText.say('rate', 'RATE · ' + (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' a.u./s', { hold: true }); if (modHand('transport.rate', v)) return; clock.setRate(v); } });   // iteration 007: INFORMATIONAL › RATE
@@ -26,7 +24,6 @@ export function createTransport(app) {
     ui.periodRo = readout({ label: 'REPEATS every', value: '—', cls: 'period', sub: 'exact period of the density, from the energies in force' });
     /* 023 B2 (Josh: "On CSB, remove the T=... and t=...."): WAVE 69's substituted theorem (T = 2π / gcd{|ΔE|} …, t = lap · T + ph · T) left
        the expander; REPEATS above says the period and its hint the gcd and the lap */
-    const jmp = chip(btn('jump', '', 'jump to the next exact repeat of the density', 'jump to the next exact repeat of the density'), 'repeat');   // 021 V2: lab/icons.js `repeat`, not ⟳
     /* THE PLAY's clock for the kit's play part: appPlay, and a press schedules the frame that shows it (togglePlay's law) */
     const barClock = { play: () => { const r = appPlay.play(); schedule(TIER.EVOLVE); return r; }, pause: () => { const r = appPlay.pause(); schedule(TIER.EVOLVE); return r; },
       isPlaying: () => appPlay.isPlaying(), onChange: (f) => appPlay.onChange(f),
@@ -40,7 +37,7 @@ export function createTransport(app) {
       armed: () => app.state.modArm, arm: (v) => setModArm(v), onArm: (f) => { armSubs.add(f); return () => armSubs.delete(f); },
       isOpen: () => !!(app.state.modView && app.state.modView.isOpen), toggle: () => app.sh.layout.modulation.toggle(),
       persist: () => saveSettings() };   // iteration 016 W4: no cadence here — 60 | 120 HZ is SETTINGS › QUALITY's (the kit's tempo panel seats no key without it)
-    /* REPEATS, ⟳ and ‹ › ride in the expander's first row (014 A8).  The SCRUB left the bar (Josh: "drop"): `ui.scrub` is still built,
+    /* REPEATS rides in the expander's first row (014 A8; 046 D2, Josh 11-13: its ↺ ‹ › ⟳ row, unseen since 032, is gone — the arrow keys step).  The SCRUB left the bar (Josh: "drop"): `ui.scrub` is still built,
        unmounted, so a preset's, CLEAR's and a restore's `ui.scrub.set(0)` and KEEP FRAMES stand. */
     /* iteration 018 E2 · THE CSB, FLESHED OUT (Josh: "Play/Pause floats to the left … Preset picker is dead center and on the top row. The library
        buttons plus folders should be directly underneath … Move the rate knob and tempo column to the far left … 'MOD' … near the rate and tempo
@@ -97,14 +94,13 @@ export function createTransport(app) {
        `modulation`, an SVG); the turning mark is the kit's unplaced logoButton now */
     const door = bar.el.door; ui.modExp = door; door.title = 'Open the modulation window'; setGlyph(door, 'modulation');
     /* 022 C2 · THE SURFACE IS A SURFACE: the expander is ONE WELL (the kit's `data-mir-surface="well"`) of four kit sections on the 44-px grid —
-       TRANSPORT (⏮ ‹ › ⟳ as glyph chips, REPEATS, BPM with the beat lamp, the kit's clock tiles as one strip), MACROS (the kit's
+       TRANSPORT (REPEATS, BPM with the beat lamp, the kit's clock tiles as one strip), MACROS (the kit's
        knob bank), FAVOURITES (csb-favs' eight slots) and METERS (the AUDIO device's LOW · MID · HIGH and the beat equaliser's seven gains, painted per
        frame while it is open, nothing while it is shut).  Nothing scrolls inside it (017 R2).  The heads are label()s; the sheet is csb.css. */
     const P = bar.el.panel, PP = bar.parts.panel, sec = {}, mt = {};
     if (P) {
       P.dataset.mirSurface = 'well'; P.classList.add('csb-surface');
       for (const [k, t] of [['tr', 'TRANSPORT'], ['mac', 'MACROS'], ['fav', 'FAVOURITES'], ['met', 'METERS']]) sec[k] = section({ title: t, parent: P, cls: 'csb-sec csb-sec-' + k });
-      const home = seat('home', 'csb-home'); chip(home, 'reload', 't → 0 · the beat stays');   // 032 T14: ↺, as the bar's seat el('span', 'csb-steps', sec.tr.body).append(home, sm, sp, jmp);
       mt.bpm = readout({ label: 'BPM', value: '—', cls: 'csb-bpm' }); mt.beat = lamp({ parent: mt.bpm.root, cls: 'mir-lamp csb-beat', title: 'The beat' });
       sec.tr.body.append(ui.periodRo.root, mt.bpm.root);
       const tiles = P.querySelector('.tempo-grid'); if (tiles) { sec.tr.body.append(...tiles.children); tiles.parentElement.remove(); }   // the kit's tiles, one strip
@@ -133,7 +129,6 @@ export function createTransport(app) {
     for (const [id, c] of [['spectrum.scale', ui.scaleSeg], ['wave.space', ui.spaceSeg], ['wave.view', ui.viewSeg]]) favs.offer(id, c, { width: 150 });
     /* iteration 014 D4 (Josh: "Let Invert also be a custom button that's a 'Knob' size for the CSB"): PALETTE's INVERT, offered as a knob-sized switch */
     favs.offer('palette.invert', ui.invertSw, { width: 44, build: (c) => favs.swFace('palette.invert', c, { label: 'INVERT', glyph: 'invertColors', cls: 'pal-invert', title: 'Invert field colour without changing ψ' }) });
-    jmp.addEventListener('click', () => { const P = periodNow(true); if (P && P.T > 0) { const t = clock.t, next = t + P.T - (((t % P.T) + P.T) % P.T); appPlay.seek(next); } });
     let lastPeriod = null, periodCostMs = 0, periodSettling = false, periodPending = null;
     /* LA6 · ONE SCAN IN FLIGHT, THE LATEST KEY WAITING.  Every new key used to post a fresh O(pairs × 2·10⁶) scan into a
        FIFO worker that cannot drop stale work: 4 s of a moving register (keyboard auto-repeat on ZEEMAN B, a script)
@@ -175,7 +170,7 @@ export function createTransport(app) {
      * fifty-five pairs, and one scan measured 594 ms; the λ knob calls setSturmian on every pointermove, so a drag was
      * a train of 0.6 s stalls (34 frames of 74 over 100 ms, the worst 650).  So a scan that has ALREADY proved
      * expensive is held off while a pointer is down — the same law history.js applies to its commits — and runs once
-     * when the gesture ends.  `force` is the road every non-frame reader takes (LW.period, the ⟳ jump, the digest), so
+     * when the gesture ends.  `force` is the road every non-frame reader takes (LW.period, the digest), so
      * no proof and no button ever sees a stale answer: only the per-frame readout waits, and it says that it is.
      */
     function periodNow(force = false) {
@@ -243,8 +238,6 @@ export function createTransport(app) {
     app.hooks.period = () => periodNow(true);          // every reader outside the frame loop forces the scan: no proof and no digest ever sees a settling answer
     const laps = () => Math.floor(clock.t / clock.window);
     const stepDt = () => clock.window / 48;
-    sm.addEventListener('click', () => { clock.step(-stepDt()); schedule(TIER.EVOLVE); });
-    sp.addEventListener('click', () => { clock.step(stepDt()); schedule(TIER.EVOLVE); });
     let periodWall = 0, railWall = 0;
     function update() {
       const on = clock.playing, now = performance.now();

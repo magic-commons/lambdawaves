@@ -258,7 +258,6 @@ body.transport-under #transport.mini { z-index: var(--z-chrome); }
    `flex: 1 1 auto` in it — takes the rest.  Move a seat in this row and re-run the measurement. */
 #transport.mini .ro { flex: 0 0 76px; min-width: 76px; }
 #transport.mini .ro.period { width: 120px; }
-#transport.mini .tbtn.jump { font-size: var(--fs-lead); }
 /* THE CONTROL SURFACE's rules live in lab/csb.css (021 G6). */
 
 

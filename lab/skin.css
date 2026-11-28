@@ -428,7 +428,7 @@ body.window-info-off .settings-help { display:none; }
  * only — no colour, no border — under the SAME breakpoint, and the last word of the sheet. */
 @media (hover: none) and (max-width: 700px),
        (hover: none) and (max-height: 520px) and (max-width: 1000px) {
-  #transport.docked .native-play-row > .tbtn { height: var(--touch); }     /* 45 × 34 → 45 × 44: play, MOD, home, step ×2, jump, the tempo chip */
+  #transport.docked .native-play-row > .tbtn { height: var(--touch); }     /* 45 × 34 → 45 × 44: play, MOD, home, the tempo chip */
   #transport.docked .dock-btn { position: relative; }
   #transport.docked .dock-btn::after { content: ''; position: absolute; inset: -7px; }   /* 34 px of ink, 46 of finger (an inset runs from the PADDING box: the 1-px edge is paid twice) */
   .dev[data-id="camera"] .k[data-param="observer.panx"] { margin-bottom: 11px; }         /* the kit's route ring is 32 px out: two routed dials need a 64-px pitch, PAN X over PAN Y had 53 */
