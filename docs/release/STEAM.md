@@ -77,7 +77,8 @@ Upload: `steamcmd +login <your Steam login> +run_app_build /home/<you>/steam-bui
 you put the build live on a branch in the partner site after you have run it.
 
 **Launch options** (Installation › General): Windows, executable `lambdawaves.exe`, no arguments. Linux + SteamOS, executable
-`lambdawaves`, no arguments, unless the sandbox test of §4 says otherwise.
+`lambdawaves`, arguments `--no-sandbox` for the first release (§4 says why: it is the configuration every proof of this tree ran in). Take the
+argument away only after an install from Steam has started without it.
 
 ## 3. Where a player's work lives
 
@@ -108,6 +109,11 @@ install from Steam on Ubuntu and on the Deck, launch; if it does not start, the 
 page process then runs unsandboxed; it loads only the app's own files: since MIR 1.6.0-alpha.5 a notebook's picture is its own origin's or its own
 `data:` bytes, and any other picture is replaced by its alt words).
 
+**For the first release the Linux launch option carries `--no-sandbox` (046, 2026-11-28).** Valve's build review installs the build on a
+clean machine and presses Play, and a build that stops at launch fails it (§6). Every proof this tree has on Linux (the 17 checks, the
+30-minute soak of 046) ran with that argument, so starting without it would ship the one configuration nobody has run. The test above
+still decides whether it can come off later.
+
 ## 5. Steam Deck
 
 Not yet run on one. What to expect: the Deck runs the Linux depot (do not force Proton). Game Mode shows the window full screen at
@@ -122,6 +128,18 @@ the UI SCALE at 1280 × 800.
 The content survey's AI disclosure, as [`LEGAL-PROVENANCE.md`](LEGAL-PROVENANCE.md) §3 requires: **"Pre-generated: artwork and icons
 (the mark, the warning sign, icon work) were made with Google's Gemini under the author's direction; the menu's pictures and films are
 renders of the app itself. The app generates nothing with AI at run time."** Code assistance is not surveyed content.
+
+**What the review asks, as Valve's public pages read on 2026-11-28** (re-read them the day you submit; the full table with every size and
+quote is the vault's `RESEARCH/store/steam-1.0/ASSETS-2026-11-28.md`, and the draft pictures and words are beside it):
+
+- **A trailer is required** (in September it was not): at least one on the Trailers tab, marked gameplay and "Visible on Store"; up to
+  1920 × 1080, 30 or 60 fps, 5,000+ kbps, H.264 + AAC in .mp4 preferred. Steam cuts its own 6-second loops from it.
+- At least five screenshots tagged gameplay, 1920 × 1080 or larger, showing only the app in use.
+- Every capsule carries artwork and the name only; the library logo is previewed over the library hero.
+- **The order and the waits:** the store page is submitted first, at least 7 business days before it should be live (the review usually
+  takes 3 to 5); the page then stands as Coming Soon for at least two weeks before release; the build is submitted after the page and is
+  reviewed by installing it through Steam on a clean machine and pressing Play (it must not stop at launch, and someone on the account
+  must have run it from Steam for five minutes in the seven days before). Nothing releases on its own: you press Release.
 
 ## 7. What only you can do
 
