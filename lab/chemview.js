@@ -1214,7 +1214,8 @@ export function createChem(host, api) {
     if (!sol || !D || g === 'C1') return say(sol && D ? 'C₁' : '—', sol && D ? 'C1 · no symmetry declared' : '');
     let ops; try { ops = symmetryDefects({ atoms: atOverride || chemAtoms(preset), shells: shOverride || sol.shells, D, Dim, group: g, frame: sym.frame }); } catch (e) { return say(gsub(g), String(e.message || e), 'warn'); }
     if (!ops.length) return say(gsub(g), 'declared · no table');
-    const kept = ops.filter((o) => o.eps < 1e-9), bad = ops.filter((o) => o.eps > 1e-6), h = ops.length, k = kept.length, sub = subgroupOf(g, kept);
+    const tol = D instanceof Float32Array || Dim instanceof Float32Array ? 1e-6 : 1e-9;   // f32 densities (RUN, VIBRATE) carry about 2e-8 of rounding on a kept operation
+    const kept = ops.filter((o) => o.eps < tol), bad = ops.filter((o) => o.eps > 1e-6), h = ops.length, k = kept.length, sub = subgroupOf(g, kept);
     const worst = Math.max(...ops.map((o) => o.eps)), lo = Math.min(...bad.map((o) => o.eps)), near = h - k - bad.length;
     say(k === h ? gsub(g) : !bad.length ? `nearly ${gsub(g)} (ε = ${num(worst)})` : sub ? `${gsub(g)} → ${gsub(sub)} (ε ≥ ${num(lo)})` : src === 'RUN' ? `broken by ${num(lo)} after the kick` : `${k} of ${h} kept`,
       `${src} · ` + (k === h ? `${h} of ${h} kept · worst ${num(worst)}` : `{${[...new Set(kept.map((o) => o.name))].join(', ')}} kept` + (bad.length ? ` · ${bad.length} broken ≥ ${num(lo)}` : '') + (near ? ` · ${near} nearly` : '')), k === h ? 'ok' : bad.length ? 'warn' : '');
@@ -1598,7 +1599,7 @@ export function createChem(host, api) {
     setCore(v) { core = !!v; coreSw.set(core); cvCore.hidden = !core; paint(); return core; },
     setValence(v) { valence = !!v; valSw.set(valence); pushMatrix(); refresh(); return valence; },
     kick() { return kick(); },
-    certify(dD, im = null) { if (sol && sol.D && symDue()) symmetryLine(sol.D.map((v, k) => v + dD[k]), 'STATES', im); },   // the register's ΔD + i·Im D against the ground (statesview.js), at ≤ 5 Hz
+    certify(dD, im = null) { if (sol && sol.D && symDue()) symmetryLine(sol.D.map((v, k) => v + dD[k]), 'STATES', typeof im === 'function' ? im() : im); },   // the register's ΔD + i·Im D against the ground (statesview.js), at ≤ 5 Hz; `im` may be a function, read only when due
     /** RUN n steps and settle — the gate's road, and it never leaves the switch on behind it */
     async run(n) {
       if (!sol) return null;

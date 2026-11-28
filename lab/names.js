@@ -232,8 +232,7 @@ function frobDefect({ start, row, val }, W, n) {
   }
   return Math.sqrt(s2);
 }
-/** THE SYMMETRY STABILIZER (0.6.1 F2 + Lamb of Waves SOL-6 §4): ε_g(t) = ‖U_g(D + i·Dim)U_g† − (D + i·Dim)‖_{S,F} / ‖D + i·Dim‖_{S,F}
-    across every operation of `group` (including D∞h / C∞v axial samples and nuclear framework motion under VIBRATE). */
+/** the symmetry defect ε_g = ‖U_g(D + i·Dim)U_g† − (D + i·Dim)‖_{S,F} / ‖D + i·Dim‖_{S,F} for every operation of `group` (axial samples for D∞h and C∞v, moved nuclei under VIBRATE) */
 export function symmetryDefects({ atoms, shells, D, Dim = null, group, frame }) {
   const linear = group === 'Dinfh' || group === 'Cinfv';
   if ((!GROUPS[group] && !linear) || group === 'C1') return [];
@@ -254,25 +253,27 @@ export function symmetryDefects({ atoms, shells, D, Dim = null, group, frame }) 
     const Rl = mm3(fr.F, mm3(R, tp3(fr.F))), fw = framework(atoms, fr.c, Rl);
     if (!fw.bijective || fw.worst > 1e-3) return { R, col, name, eps: Math.max(fw.worst, 1e-3), geomBroken: true };
     let M; try { M = aoRep(basis, fw.perm, Rl); } catch (_) { return { R, col, name, eps: Math.max(fw.worst, 1e-3), geomBroken: true }; }
-    if (fw.worst <= GEOM_TOL && overlapDefect(M, S, n) > 1e-10) throw new Error(`${name}: DᵀSD ≠ S — the AO representation is not a symmetry of the overlap`);
+    const od = fw.worst <= GEOM_TOL ? overlapDefect(M, S, n) : 0;
+    if (od > 1e-10 && fw.worst <= 1e-12) throw new Error(`${name}: DᵀSD ≠ S — the AO representation is not a symmetry of the overlap`);   // an exact geometry: the tables are wrong
     const dre = frobDefect(M, Wre, n), dim = Wim ? frobDefect(M, Wim, n) : 0;
-    return { R, col, name, eps: Math.max(fw.worst > GEOM_TOL ? fw.worst : 0, Math.hypot(dre, dim) / denom) };
+    return { R, col, name, eps: Math.max(fw.worst > GEOM_TOL ? fw.worst : 0, od > 1e-10 ? od : 0, Math.hypot(dre, dim) / denom) };   // a displaced geometry (VIBRATE) reports how far S itself is from symmetric
   });
 }
 
-/** Name the unbroken subgroup of `group` from the operations whose stabilizer defect ε_g < 1e-9 */
+/** the Schoenflies name of the kept operations of `group`, or null where the order and the kinds of operation do not settle it */
 export function subgroupOf(group, kept) {
   const k = kept.length; if (k <= 1) return 'C₁';
   if (group === 'Dinfh') { const hasI = kept.some((o) => o.name === 'i'), hasC = kept.some((o) => o.name === 'C∞'), hasSv = kept.some((o) => o.name === 'σv');
     if (hasC && hasSv && !hasI) return 'C∞v'; if (hasC && hasI && !hasSv) return 'C∞h'; }
   if (group === 'Cinfv' && kept.some((o) => o.name === 'C∞') && !kept.some((o) => o.name === 'σv')) return 'C∞';
-  if (k === 2) { const n = kept.find((o) => o.name !== 'E')?.name || ''; return /σ/.test(n) ? 'Cs' : n === 'i' ? 'Ci' : 'C₂'; }
-  const detNeg = kept.some((o) => det3(o.R) < 0), hasI = kept.some((o) => o.name === 'i'), hasSh = kept.some((o) => o.name === 'σh' || o.name === 'σ(xy)');
-  if (k === 12 && group === 'D6h') return hasI && hasSh ? 'C₆h' : !hasI && hasSh ? 'D₃h' : !hasI ? 'C₆v' : 'D₃d';
-  if (k === 8 && (group === 'D6h' || group === 'Oh')) return hasI ? 'D₂h' : 'C₄v';
-  if (k === 6) return detNeg ? (hasSh ? 'C₃h' : 'C₃v') : 'D₃';
-  if (k === 4) return hasI ? 'C₂h' : detNeg ? 'C₂v' : 'D₂';
-  return null;
+  const count = (d, t) => kept.filter((o) => Math.sign(det3(o.R)) === d && Math.abs(o.R[0] + o.R[4] + o.R[8] - t) < 1e-6).length;   // an operation's kind by det and trace
+  const detNeg = kept.some((o) => det3(o.R) < 0), hasI = count(-1, -3) > 0, refl = count(-1, 1), hasC4 = count(1, 1) > 0, hasC6 = count(1, 2) > 0;
+  if (k === 2) return refl ? 'Cs' : hasI ? 'Ci' : 'C₂';
+  if (k === 4) return hasI ? 'C₂h' : detNeg ? (refl ? 'C₂v' : 'S₄') : hasC4 ? 'C₄' : 'D₂';
+  if (k === 6) return !detNeg ? (hasC6 ? 'C₆' : 'D₃') : hasI ? 'S₆' : refl === 1 ? 'C₃h' : 'C₃v';
+  if (k === 8) return hasI ? (hasC4 ? 'C₄h' : 'D₂h') : !detNeg ? 'D₄' : hasC4 ? 'C₄v' : 'D₂d';
+  if (k === 12 && group === 'D6h') { const hasSh = kept.some((o) => o.name === 'σh'); return !detNeg ? 'D₆' : hasI ? (hasSh ? 'C₆h' : 'D₃d') : hasSh ? 'D₃h' : 'C₆v'; }
+  return null;   // an order whose name the count alone cannot tell: the caller says "k of h kept"
 }
 
 /** Auto-detect the highest-order molecular point group and Mulliken frame { group, frame, geomTol } from nuclear coordinates (bohr) */

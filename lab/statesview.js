@@ -322,16 +322,15 @@ export function createStates(host, api) {
     const st = model.evaluate(playing(), t, view === 'change' ? ref : 'ground');
     return publishState(st, t);
   }
+  let symRe = null, symIm = null;
+  const symImOf = () => { const nn = model.n * model.n; if (!symIm || symIm.length !== nn) { symRe = new Float64Array(nn); symIm = new Float64Array(nn); } model.flowMatrices(symRe, symIm); return symIm; };
   function publishState(st, t) {
     const s = S();
     product.kind = view === 'density' ? 'density' : 'signed';
     product.view = view === 'density' ? 'density' : 'real';
     product.matrix = model.product(product.kind); product.hash = sol.hash; product.solution = Number.isFinite(sol.seq) ? sol.seq : 0;
     if (!s.publish('states', product)) return false;
-    if (view === 'density' || ref === 'ground' || drive.on) {
-      const symRe = new Float64Array(model.n * model.n), symIm = new Float64Array(model.n * model.n);
-      model.flowMatrices(symRe, symIm); C().certify(model.deltaAO, symIm);
-    }   // 0.6.1 F2 + Lamb of Waves: full complex D₀ + ΔD + i·Im D stabilizer certificate
+    if (view === 'density' || ref === 'ground' || drive.on) C().certify(model.deltaAO, symImOf);   // the symmetry line of D₀ + ΔD + i·Im D, its Im D built only when the line is due
     if (flowOn && flow) { model.flowMatrices(flowRe, flowIm); flow.set(flowRe, flowIm); }
     if (t !== trailT) { trail[3 * trailAt] = st.dipole[0]; trail[3 * trailAt + 1] = st.dipole[1]; trail[3 * trailAt + 2] = st.dipole[2]; trailAt = (trailAt + 1) % 256; if (trailN < 256) trailN++; trailT = t; }
     pushedT = t; pushedV = version;

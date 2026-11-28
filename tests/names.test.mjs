@@ -137,3 +137,36 @@ console.log('PASS forms(): 3σg / 1e1g (a) / 1b1 / 1t2 in plain, typeset, latex,
   assert.equal(subgroupOf('C2v', wKept), 'Cs', 'H₂O asymmetric stretch reduces C₂v → Cs');
 }
 console.log('PASS live stabilizer: detectSymmetry (10 anchors + Oh), C₆H₆ chiral current D₆h → C₆h, N₂ D∞h → C∞v, H₂O VIBRATE C₂v → Cs');
+
+/* 7 · every proper subgroup of D6h, Oh, Td, D3d and Ih (closed from pairs of operations, and triples for h ≤ 48) is named rightly by subgroupOf, or not at all:
+   the truth is each group's whole multiset of operation kinds (det, trace), written out from the definitions, never subgroupOf's own tests */
+{
+  const { GROUPS, operations } = await import('../lab/names.js');
+  const KIND = { E: '+3', C2: '+-1', C3: '+0', C4: '+1', C6: '+2', i: '--3', s: '-1', S4: '--1', S6: '-0', S3: '--2' };
+  const sig = (spec) => Object.entries(spec).flatMap(([k, m]) => Array(m).fill(KIND[k])).sort().join(' ');
+  const TRUTH = new Map(Object.entries({ Cs: { E: 1, s: 1 }, Ci: { E: 1, i: 1 }, 'C₂': { E: 1, C2: 1 }, 'C₂h': { E: 1, C2: 1, i: 1, s: 1 }, 'C₂v': { E: 1, C2: 1, s: 2 },
+    'S₄': { E: 1, C2: 1, S4: 2 }, 'C₄': { E: 1, C2: 1, C4: 2 }, 'D₂': { E: 1, C2: 3 }, 'C₆': { E: 1, C6: 2, C3: 2, C2: 1 }, 'D₃': { E: 1, C3: 2, C2: 3 },
+    'S₆': { E: 1, C3: 2, i: 1, S6: 2 }, 'C₃h': { E: 1, C3: 2, s: 1, S3: 2 }, 'C₃v': { E: 1, C3: 2, s: 3 }, 'C₄h': { E: 1, C4: 2, C2: 1, i: 1, S4: 2, s: 1 },
+    'D₂h': { E: 1, C2: 3, i: 1, s: 3 }, 'D₄': { E: 1, C4: 2, C2: 5 }, 'C₄v': { E: 1, C4: 2, C2: 1, s: 4 }, 'D₂d': { E: 1, C2: 3, S4: 2, s: 2 },
+    'D₆': { E: 1, C6: 2, C3: 2, C2: 7 }, 'C₆h': { E: 1, C6: 2, C3: 2, C2: 1, i: 1, S6: 2, S3: 2, s: 1 }, 'D₃d': { E: 1, C3: 2, C2: 3, i: 1, S6: 2, s: 3 },
+    'D₃h': { E: 1, C3: 2, C2: 3, s: 4, S3: 2 }, 'C₆v': { E: 1, C6: 2, C3: 2, C2: 1, s: 6 } }).map(([name, spec]) => [sig(spec), name]));
+  const det = (R) => R[0] * (R[4] * R[8] - R[5] * R[7]) - R[1] * (R[3] * R[8] - R[5] * R[6]) + R[2] * (R[3] * R[7] - R[4] * R[6]);
+  const kind = (R) => (det(R) > 0 ? '+' : '-') + Math.round(R[0] + R[4] + R[8]);
+  for (const g of ['D6h', 'Oh', 'Td', 'D3d', 'Ih']) {
+    const ops = operations(g).map(({ R, col }) => ({ R, col, name: GROUPS[g].cols[col][0] })), h = ops.length, key = (R) => R.map((v) => Math.round(v * 1e6)).join(',');
+    const at = new Map(ops.map((o, i) => [key(o.R), i])), mul = ops.map((a) => ops.map((b) => { const C = Array(9).fill(0); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) C[3 * i + j] += a.R[3 * i + k] * b.R[3 * k + j]; return at.get(key(C)); }));
+    const close = (gen) => { const s = new Set([at.get(key([1, 0, 0, 0, 1, 0, 0, 0, 1])), ...gen]); for (let grow = true; grow;) { grow = false; for (const a of [...s]) for (const b of gen) { const c = mul[a][b]; if (!s.has(c)) { s.add(c); grow = true; } } } return [...s].sort((a, b) => a - b); };
+    const subs = new Map();
+    for (let a = 0; a < h; a++) for (let b = a; b < h; b++) { const s = close([a, b]); subs.set(s.join(','), s); }
+    if (h <= 48) for (const s0 of [...subs.values()]) for (let c = 0; c < h; c++) { const s = close([...s0, c]); subs.set(s.join(','), s); }
+    let named = 0;
+    for (const s of subs.values()) {
+      if (s.length === h) continue;
+      const said = subgroupOf(g, s.map((i) => ops[i])); if (!said || said === 'C₁') continue;
+      const truth = TRUTH.get(s.map((i) => kind(ops[i].R)).sort().join(' '));
+      assert.equal(said, truth, `${g} ⊃ a subgroup of order ${s.length} named ${said}, which is ${truth || 'none of the listed groups'}`); named++;
+    }
+    assert.ok(named > 0, `${g}: some subgroup is named`);
+  }
+}
+console.log('PASS subgroupOf: every proper subgroup of D₆h, Oh, Td, D₃d and Ih it names is named rightly (by the whole multiset of operation kinds)');
