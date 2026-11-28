@@ -1,7 +1,7 @@
 [
  {
   "file": "mir/app.js",
-  "line": 344,
+  "line": 345,
   "why": "fragment",
   "text": " · an MIR app"
  },
@@ -253,67 +253,67 @@
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 85,
+  "line": 87,
   "why": "fragment",
   "text": "TIMELINE · "
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 85,
+  "line": 87,
   "why": "fragment",
   "text": " needs the TIMELINE window — open it first"
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 295,
+  "line": 298,
   "why": "fragment",
   "text": ", not "
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 402,
+  "line": 405,
   "why": "fragment",
   "text": " frames · "
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 402,
+  "line": 405,
   "why": "fragment",
   "text": " of video · projected "
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 402,
+  "line": 405,
   "why": "fragment",
   "text": " to render"
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 403,
+  "line": 406,
   "why": "fragment",
   "text": " held before the file exists"
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 414,
+  "line": 417,
   "why": "fragment",
   "text": " · runs "
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 414,
+  "line": 417,
   "why": "fragment",
   "text": " · cancelled "
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 414,
+  "line": 417,
   "why": "fragment",
   "text": " · errors "
  },
  {
   "file": "mir/render/recorder.js",
-  "line": 415,
+  "line": 418,
   "why": "fragment",
   "text": "            last error: "
  },

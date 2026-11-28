@@ -125,6 +125,21 @@ try {
   assert.equal(linked.dirty, false, 'the LFO moving its own macro made the empty project dirty'); assert.deepEqual(linked.errs, []);
   console.log(`PASS the one clock on the get-go: with the modulation window shown, play moved the mod transport and macro LFO in ${linked.ms.toFixed(0)} ms, no refusal, no microphone, still clean`);
 
+  /* ── 4b · RENDER STARTS ON THE NEW PROJECT (046 R, MIR 1.6.1-alpha.2): the file holds an AUDIO device that is on, and no microphone
+         was started, so RENDER with MODULATION ON runs (it refused every NEW and every demo: "A live microphone cannot be replayed
+         exactly"); started, it is cancelled ── */
+  const filmed = await g.ev(`__LW.layout.raise('render'); await __w(600);
+    const V = __LW.render.view, C = V.controls, audio = __LW.mod.model.sourceList().filter((s) => s.kind === 'audio' && s.on).length;
+    C.renderBtn.click(); let running = false;
+    for (let i = 0; i < 60 && !running && !/Could not/.test(C.renderStatus.textContent); i++) { await __w(100); running = V.state().running; }
+    const said = C.renderStatus.textContent;
+    if (running) { C.cancel.click(); for (let i = 0; i < 100 && V.state().running; i++) await __w(100); }
+    return { audio, mod: C.modSelect.value, running, said, stopped: !V.state().running, errs: __e.slice() };`);
+  assert.equal(filmed.audio, 1, 'the NEW project holds no AUDIO device that is on'); assert.equal(filmed.mod, 'on');
+  assert.equal(filmed.running, true, 'RENDER did not start on the NEW project: ' + filmed.said); assert.doesNotMatch(filmed.said, /microphone/);
+  assert.equal(filmed.stopped, true); assert.deepEqual(filmed.errs, []);
+  console.log('PASS RENDER starts on the NEW project with MODULATION ON (its AUDIO device on, no microphone), and CANCEL stops it');
+
   /* ── 5 · THE NOTEBOOK LAW (the coordinator's ruling; R-I3's second half): an open NEVER CLOSES the notebook, it only declines to
          OPEN one — a project with text opens onto its NOTES; a blank one (NEW's included) leaves the pane's visibility and face as
          they are.  0.5.0 C6: the list is FOLDERS' gallery — a tile pressed (select, then open) takes the kit's road ── */

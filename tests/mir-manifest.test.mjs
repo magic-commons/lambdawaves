@@ -19,6 +19,9 @@ const ACCEPTED = {
   /* 046 K · MIR 1.6.1-alpha.1 THE TILE'S HOLD LETS GO (kit-046 @ ecbb8f0, from the 1.6.0 cut 85b216d): FOLDERS' folder and project tiles keep their
      long-press off() in tileLife, so a repaint frees holdTap's three window listeners and the library they held (046 P's soak) */
   '1.6.1-alpha.1': '129256227e8c496d8be0d491a2a7060d13945634452594383196aa56e3aa47f5',
+  /* 046 R · MIR 1.6.1-alpha.2 ONLY A LIVE MICROPHONE REFUSES A RENDER (kit-046 @ 19e7161): the recorder's refusal asks `liveAudio()` (a capture live or
+     being asked for), not the AUDIO device's power, so NEW and the four demos RENDER */
+  '1.6.1-alpha.2': 'a7f08bf8db4184c541310fe810f756fcb421e421ceefe80a91bbaa8c3e545a1c',
   /* 032 · the 1.5.6 cut of 2026-11-01 (kit cdf20ae, tag v1.5.6): 032's eight doors over 1.5.5's twenty */
   '1.5.6': 'de0ac92dda7ab61901efb41c0e6aa4a81b972e60398d769c2ff780b3a344a6c3',
 };

@@ -231,7 +231,8 @@ export async function createApp(o = {}) {
     const [{ createRecorder }, ui] = await Promise.all([import('./render/recorder.js'), import('./render/panel.js')]);   // loaded only when the app asks
     renderUi = ui;
     recorder = createRecorder({ host: mod.host, editor: timeline ? timeline.editor : undefined, app: key,
-      wake: (reason) => (wakeLock ? wakeLock.hold(reason) : () => {}), ...rOpts });
+      wake: (reason) => (wakeLock ? wakeLock.hold(reason) : () => {}),
+      liveAudio: () => { const a = mod.audioState(); return !!(a.live || a.state === 'asking'); }, ...rOpts });   // 1.6.1-alpha.2: only a live microphone refuses
   }
   const renderOpts = () => ({ recorder, subject: rSubject, picture: rPicture, motionUi: rMotionUi, sections: rSections, prefix: rPrefix,
     say: rOpts.say || ((text, warn) => notice(text, { kind: warn ? 'warn' : 'ok' })), save: rOpts.save });

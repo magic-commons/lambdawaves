@@ -583,7 +583,8 @@ export const FILM_FPS = RECORD_FPS;
  *   film.verify(o)  → the same short schedule rendered twice through the seam, digest against digest
  *   film.save(r)    → every file of a finished film handed over (capture.js' handOver), under λWAVES' names
  * `opts.hold(on)` is the host's own lock (rack.js: its loop stands aside and its state is put back); `opts.grab` replaces
- * the GPU road (the proof's fake lab); `opts.storage` / `opts.calib` / `opts.guard` reach the kit's recorder.
+ * the GPU road (the proof's fake lab); `opts.storage` / `opts.calib` / `opts.guard` reach the kit's recorder, and `opts.liveAudio()`
+ * (true while the AUDIO device's microphone is live or being asked for: the only state RENDER refuses, 046 R).
  */
 export function createFilm(LW, opts = {}) {
   const canvas = opts.canvas || (typeof document !== 'undefined' ? document.getElementById('field') : null);
@@ -810,7 +811,7 @@ export function createFilm(LW, opts = {}) {
     const host = drive ? (opts.host ? opts.host() : null) : null, f = field(), C = drive ? card || {} : {};
     if (drive && !host) throw new Error('there is no modulation host to drive');
     return (recs[key] = createRecorder({
-      host, frame, before, after, check, describe, app: 'lambdawaves', dir: 'lambdawaves-recordings',
+      host, frame, before, after, check, describe, app: 'lambdawaves', dir: 'lambdawaves-recordings', liveAudio: opts.liveAudio,   // 046 R: only a live microphone refuses (MIR 1.6.1-alpha.2)
       editor: C.editor ? { get model() { const e = C.editor(); return e && e.model; }, range: () => { const e = C.editor(); return e ? e.range() : null; },
         activeRange: () => { const e = C.editor(); return e ? e.activeRange() : null; } } : undefined,
       signature: C.signature, selfTestStages: C.selfTestStages,

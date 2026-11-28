@@ -35,6 +35,8 @@
  *   dir, storage    the OPFS directory of recordings (BASINS: "basins-recordings") and the storage object (default navigator.storage)
  *   wake(reason)    → release: hold the screen awake (installWakeLock's `hold`); called inside the RENDER tap, before any await
  *   check()         throws to stop the run (a lost graphics device); polled before every frame
+ *   liveAudio()     → true while a microphone capture is live or being asked for (installModulation's audioState(): live, or
+ *                   state 'asking').  RENDER refuses only then; without it, any AUDIO device that is on refuses (1.6.1-alpha.2)
  *   before(spec), after()   the picture's own state: before the clock enters, after it exits (always)
  *   signature()     JSON the app adds to the project signature (BASINS: the look and the colour space); a resume refuses when it changed
  *   canonical(s)    maps ids and strings that do not survive a reload to stable ones (BASINS: its palette ids); default identity
@@ -227,8 +229,9 @@ export function createRecorder(options = {}) {
       const bitrate = resume ? spec0.bitrate : p.bitrate;
       const range = resume ? spec0.range || null : p.range, rangeKind = resume ? spec0.rangeKind || null : p.rangeKind;
       const audioOn = resume ? spec0.audio !== false : opts.audio !== false;
-      /* THE REFUSAL is for a LIVE source only (the AUDIO device's microphone); a dropped file is on the film (1.5.6-alpha.15) */
-      if (modulation && host && host.model.sourceList().some((s) => s.kind === 'audio' && s.on !== false))
+      /* THE REFUSAL is for a LIVE source only (the AUDIO device's microphone); a dropped file is on the film (1.5.6-alpha.15).  An
+         AUDIO device on with no capture is silence on the stage and on the film alike, so it renders (1.6.1-alpha.2) */
+      if (modulation && host && host.model.sourceList().some((s) => s.kind === 'audio' && s.on !== false) && (typeof o.liveAudio !== 'function' || o.liveAudio()))
         throw new Error('A live microphone cannot be replayed exactly. Switch the AUDIO device off, or drop the sound on the TIMELINE as a file (a file is on the film, aligned).');
       const resumeFrames = resume ? resume.store.manifest.checkpoint?.samples?.length || resume.store.manifest.checkpoint?.frames || 0 : 0;
       if (resumeFrames >= frames) throw new Error('All frames are complete. Recover the finished recording instead.');

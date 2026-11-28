@@ -407,6 +407,8 @@ export function installModulation(o) {
     /** the targets now, in order: [{ id, label, min, max, get, set, widget, … }] (a copy) */
     params: () => params.slice(),
     running: () => host.clock.isRunning(),
+    /** the microphone's state ({ state, live, … }: IDLE when none was made); RENDER's recorder asks it (1.6.1-alpha.2) */
+    audioState,
     bpm: () => M.transport.bpm,
     syncBases, persist: persistNow, paintWidgets,
     /** setTimeline(tl) — the timeline this modulation works with (installTimeline's result, or { editor, model }): → TL
