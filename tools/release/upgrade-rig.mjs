@@ -85,7 +85,7 @@ try {
       const sec = document.querySelector('.mm-sec.mm-library') || document; const size = (t) => { const m = /([0-9.]+) *(KB|MB|GB)/i.exec(t); return m ? parseFloat(m[1]) * ({ kb: 1e3, mb: 1e6, gb: 1e9 })[m[2].toLowerCase()] : Infinity; };
       const btn = [...sec.querySelectorAll('button')].filter((b) => /^INSTALL/.test(b.textContent.trim())).sort((a, b) => size(a.textContent) - size(b.textContent))[0];   // 034: the smallest volume (VOL. III) on either shelf layout
       if (!btn) return { found: false, buttons: [...sec.querySelectorAll('button')].map((b) => b.textContent.trim().slice(0, 24)).filter((t) => /INSTALL|REMOVE|RESUME/.test(t)) };
-      const word = btn.textContent.trim(); btn.click(); return { found: true, word }; })()`);
+      const word = btn.textContent.trim(); btn.click(); await new Promise((r) => setTimeout(r, 400)); const no = document.querySelector('.mm-tip-no'); if (no) no.click(); return { found: true, word, tip: !!no }; })()`);   // 046: a build with THE TIP JAR asks once a session before a network install; NO THANKS goes on
     check(inst && inst.found, 'A3 the INSTALL press is found', inst);
     let st = null;
     for (let i = 0; i < 600; i++) { st = await g.ev(`return (async () => { const V = await import('./volumes.js'); const s = await V.installStatus('${VOL}'); return s; })()`).catch(() => null); if (st && st.state === 'installed') break; await sleep(1000); }
