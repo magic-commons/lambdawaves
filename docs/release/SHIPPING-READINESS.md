@@ -1,26 +1,27 @@
 # Shipping readiness
 
-## Status — 2026-10-31 (0.9.9-beta, released: tag `v0.9.9-beta`, deployed)
+## Status — 2026-11-30 (0.9.99-pre, the pre-release for 1.0.0, released: tag `v0.9.99-pre`, deployed)
 
 - **What 1.0 means.** 1.0 is the tree in which the last confirmed critical or high finding of the 0.9.9 stability review is closed.
   The review's three high findings — the SHADER node's black stage after a film, a `null` settings blob, and an update press that
   swapped the build under other open tabs — are fixed, each with a test of the failure. What 1.0 ships with, and states as
   unverified: the device matrix ([`ACCEPTANCE-MATRIX.md`](ACCEPTANCE-MATRIX.md): one RTX 3070 in Firefox and Electron on Linux, the
-  Electron rows re-measured on 2026-11-11; the Windows package not rebuilt since 2026-10-16 and never run; the iPad and iPhone rows unverified; the Android upload key absent), the installed-PWA update on a
+  Electron rows re-measured on 2026-11-28; the Windows package rebuilt on 2026-11-30 and never run; the iPad and iPhone rows unverified; the Android upload key absent), the installed-PWA update on a
   real device, a real microphone for AUDIO, and a screen-reader pass — none of them done.
 - **The gate.** `./test.sh node` runs every node suite (`tests/*.test.mjs`, pwa last) plus `state-scopes --check` and `hints-census
   --check`; the browser gate runs every `tests/*.browser-test.mjs`. The release-day list with today's numbers is in
   [`RELEASING.md`](RELEASING.md).
 - **The deploy tooling.** Wrangler 4.156.0 is locked; `npm audit` reads 0 in the repository; in `tools/platform/electron`
-  (Electron 44.10.0) it reads 0 high and 5 moderate (glob and minimatch under the build-time `@electron/packager` 20.3.0; the only
-  offered fix is a major downgrade). `node tools/build-deploy.mjs` passes §V1–§V5.
-- **The remote.** `origin` is github.com/magic-commons/lambdawaves (public); `main` and `dev` carry the beta (`9c9a3c80`, 2026-10-31) and every
+  (Electron 44.10.0) it reads 0 high and 3 moderate on 2026-11-30 (glob and minimatch, and `@electron/asar` through minimatch: build-time packaging tools,
+  which do not ship). `node tools/build-deploy.mjs` passes §V1–§V5.
+- **The remote.** `origin` is github.com/magic-commons/lambdawaves (public); `main` and `dev` carry the pre-release (`0316889a`, 2026-11-30: the tag `v0.9.99-pre` and its CHANGELOG commit) and every
   release tag is on the remote. Two workflows: `gate.yml` (`npm test` on push and pull request; the README badge) and `verify.yml`
-  (`./test.sh node`, the deploy build, `changelog --check`, the Wrangler dry run); both green on the beta.
-- **Deployed.** lambdawaves.magic-commons.com serves the beta since 2026-10-31 (Cloudflare Workers + Static Assets); the GitHub Release
-  `v0.9.9-beta` is marked a pre-release. A store submission remains the maintainer's decision.
+  (`./test.sh node`, the deploy build, `changelog --check`, the Wrangler dry run); both green on the pre-release (the tag's own run reads red on `changelog --check` alone: the CHANGELOG lists a tag from the commit after it).
+- **Deployed.** lambdawaves.magic-commons.com serves the pre-release since 2026-11-30 (Cloudflare Workers + Static Assets; `live-check`: the page, the worker and its 437
+  precache entries byte for byte; the upgrade rig from the build that was live, `64adcb4a`, 20 of 20); the GitHub Releases
+  `v0.9.9-beta` and `v0.9.99-pre` are marked pre-releases. A store submission remains the maintainer's decision.
 - **The free plan.** The account carries no payment method and the Worker has no code: every request is a static-asset request, free and
-  unlimited, so no traffic can produce a bill. The build's §V7 holds the plan's 20,000-file / 25 MiB budget: 15,674 files ship today.
+  unlimited, so no traffic can produce a bill. The build's §V7 holds the plan's 20,000-file / 25 MiB budget: 16,192 files ship today.
 - **The library.** VOL. I (6,927 molecules) and the filling VOL. III travel with the site as files, so INSTALL and the single-molecule
   fetch work (044: VOL. III is held off the shelf on every host until it is released; its files still ship); VOL. II is its 5.76 GB archive, handed out from the maintainer's Drive and opened in PICKER › LIBRARY (`docs/VOLUMES-HOSTING.md`).
 - **The desktop (042 S, 2026-11-11).** `tools/platform/electron/` builds the two folders Steam takes (`lambdawaves-linux-x64`,
